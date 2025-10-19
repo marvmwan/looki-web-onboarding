@@ -1,0 +1,26 @@
+{
+    "cli": { "version": ">= 11.0.0" },
+    "build": {
+      "development": {
+        "developmentClient": true,
+        "distribution": "internal",
+        "env": {
+          "APP_VARIANT": "development"
+        },
+        "ios": { "resourceClass": "m-medium" }
+      },
+      "preview": {
+        "distribution": "internal",
+        "ios": { "resourceClass": "m-medium" }
+      },
+      "production": {
+        "ios": { "resourceClass": "m-medium" }
+      }
+    },
+    "submit": {
+      "production": {
+        "ios": { "appleId": "mbogo1028@gmail.com" }
+      }
+    }
+  }
+  
