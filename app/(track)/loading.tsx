@@ -8,10 +8,12 @@ import BottomSheet, {
 import { LinearGradient } from "expo-linear-gradient";
 import * as Notifications from "expo-notifications";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useUser } from "expo-superwall";
 import React, { useEffect, useRef, useState } from "react";
 import { Alert, Image, Text, TouchableOpacity, View } from "react-native";
 
 export default function TrackLoadingScreen() {
+  const { subscriptionStatus } = useUser();
   const { username } = useLocalSearchParams<{ username: string }>();
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -24,14 +26,25 @@ export default function TrackLoadingScreen() {
 
   useEffect(() => {
     if (userProfile && recentFollows && step >= 2) {
+      if (subscriptionStatus.status === "ACTIVE") {
+        router.replace({
+          pathname: "/(track)/detail",
+          params: {
+            username,
+            userProfile: JSON.stringify(userProfile),
+            recentFollows: JSON.stringify(recentFollows),
+          },
+        });
+      } else {
       router.replace({
-        pathname: "/(track)/detail",
+        pathname: "/(track)/gated-detail",
         params: {
           username,
           userProfile: JSON.stringify(userProfile),
           recentFollows: JSON.stringify(recentFollows),
         },
       });
+    }
     }
   }, [userProfile, step, recentFollows, router, username]);
 
@@ -40,13 +53,6 @@ export default function TrackLoadingScreen() {
       .then((follows) => {
         setRecentFollows(follows);
         setStep(2);
-        console.log("profile", userProfile);
-        // console.log('recent follows', follows);
-        // const t1 = setTimeout(
-        //   () => router.replace({ pathname: '/(track)/detail', params: { username, userProfile: JSON.stringify(userProfile), recentFollows: JSON.stringify(follows) } }),
-        //   800
-        // );
-        // timersRef.current.push(t1);
       })
       .catch((error) => {
         console.error("Error fetching recent follows", error);
@@ -113,9 +119,7 @@ export default function TrackLoadingScreen() {
       startFetchingProfile();
     }
   };
-  console.log("step", step);
 
-  console.log("userProfileLoading", userProfile);
 
   return (
     <LinearGradient

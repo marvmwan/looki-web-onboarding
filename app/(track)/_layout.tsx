@@ -6,6 +6,7 @@ export default function TrackLayout() {
       <Stack.Screen name="index" />
       <Stack.Screen name="loading" />
       <Stack.Screen name="detail" />
+      <Stack.Screen name="gated-detail" />
     </Stack>
   );
 }

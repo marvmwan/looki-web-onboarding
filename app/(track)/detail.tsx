@@ -1,11 +1,10 @@
 import type { RecentFollow, UserProfile } from "@/api/ig";
 import { Fonts } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
-import BottomSheet, { BottomSheetView } from "@gorhom/bottom-sheet";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
-import { Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Image, Linking, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function TrackDetailScreen() {
@@ -46,8 +45,6 @@ export default function TrackDetailScreen() {
     return recentFollows;
   }, [filter, recentFollows]);
 
-  console.log("userProfile", userProfileStr);
-  console.log("username", username);
 
   return (
     <LinearGradient
@@ -57,7 +54,7 @@ export default function TrackDetailScreen() {
       style={{ flex: 1 }}
     >
       <ScrollView
-        contentContainerStyle={{ height: 100 }}
+        // contentContainerStyle={{ height: 100 }}
         // bounces
         // overScrollMode="always"
         // onScrollEndDrag={(e) => { /* snap back */ (e.target as any)?.scrollTo?.({ y: 0, animated: true }); }}
@@ -82,11 +79,7 @@ export default function TrackDetailScreen() {
               source={require("@/assets/images/iSpy.png")}
               style={{ width: 100, height: 36, resizeMode: "contain" }}
             />
-            <TouchableOpacity
-              style={{ position: "absolute", right: 8, top: 0, padding: 8 }}
-            >
-              <Ionicons name="settings-outline" size={24} color="white" />
-            </TouchableOpacity>
+
           </View>
           <View style={{ paddingHorizontal: 16 }}>
             <View
@@ -158,101 +151,68 @@ export default function TrackDetailScreen() {
                 he recently followed
               </Text>
               {(() => {
-                const girls = recentFollows.filter(
-                  (u) => u.gender === "female",
-                );
+                const girls = recentFollows.filter((u) => u.gender === "female");
                 const guys = recentFollows.filter((u) => u.gender === "male");
-                const Bar = ({
+                const Card = ({
                   title,
                   count,
-                  colorFrom,
-                  colorTo,
+                  from,
+                  to,
                   avatars,
+                  tilt,
                 }: {
                   title: string;
                   count: number;
-                  colorFrom: string;
-                  colorTo: string;
+                  from: string;
+                  to: string;
                   avatars: string[];
+                  tilt: "left" | "right";
                 }) => (
-                  <View style={{ marginBottom: 14 }}>
-                    <LinearGradient
-                      colors={[colorFrom, colorTo]}
-                      start={{ x: 0, y: 0.5 }}
-                      end={{ x: 1, y: 0.5 }}
-                      style={{
-                        borderRadius: 22,
-                        padding: 12,
-                        flexDirection: "row",
-                        alignItems: "center",
-                      }}
-                    >
-                      {avatars.slice(0, 3).map((a, i) => (
-                        <Image
-                          key={i}
-                          source={{ uri: a }}
-                          style={{
-                            width: 34,
-                            height: 34,
-                            borderRadius: 17,
-                            marginRight: -10,
-                            borderWidth: 2,
-                            borderColor: "white",
-                          }}
-                        />
-                      ))}
-                      <Text
-                        style={{
-                          color: "white",
-                          fontSize: 22,
-                          fontFamily: Fonts.rounded,
-                          marginLeft: 16,
-                          fontWeight: "bold",
-                        }}
+                  <View
+                    style={{
+                      flex: 1,
+                      transform: [{ rotate: tilt === "left" ? "-8deg" : "8deg" }],
+                      shadowColor: "#000",
+                      shadowOpacity: 0.15,
+                      shadowRadius: 8,
+                      shadowOffset: { width: 0, height: 4 },
+                    }}
+                  >
+                    <View style={{ backgroundColor: "white", borderRadius: 28, padding: 6 }}>
+                      <LinearGradient
+                        colors={[from, to]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 0, y: 1 }}
+                        style={{ borderRadius: 22, padding: 16, height: 180, justifyContent: "space-between" }}
                       >
-                        {count} {title}
-                      </Text>
-                      <View
-                        style={{
-                          marginLeft: "auto",
-                          backgroundColor: "white",
-                          paddingHorizontal: 10,
-                          paddingVertical: 6,
-                          borderRadius: 18,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontFamily: Fonts.rounded,
-                            fontWeight: "700",
-                          }}
-                        >
-                          +{Math.max(0, count - 3)}
-                        </Text>
-                      </View>
-                    </LinearGradient>
+                        <View>
+                          <Text style={{ color: "white", fontSize: 44, fontWeight: "900", fontFamily: Fonts.rounded }}>{count}</Text>
+                          <Text style={{ color: "white", fontSize: 18, fontFamily: Fonts.rounded }}>{title}</Text>
+                        </View>
+                        <View style={{ flexDirection: "row", alignItems: "center" }}>
+                          {avatars.slice(0, 4).map((a, i) => (
+                            <Image key={i} source={{ uri: a }} style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: "white", marginRight: -14 }} />
+                          ))}
+                          {avatars.length > 4 ? (
+                            <View style={{ marginLeft: 2, backgroundColor: "white", borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4 }}>
+                              <Text style={{ fontWeight: "700", fontFamily: Fonts.rounded }}>+{avatars.length - 4}</Text>
+                            </View>
+                          ) : null}
+                        </View>
+                      </LinearGradient>
+                    </View>
                   </View>
                 );
+                const girlsAvatars = girls.map((g) => g.profile_pic_url ?? "https://i.pravatar.cc/60");
+                const guysAvatars = guys.map((g) => g.profile_pic_url ?? "https://i.pravatar.cc/60");
+                const others = Math.max(0, recentFollows.length - girls.length - guys.length);
                 return (
                   <>
-                    <Bar
-                      title="girls"
-                      count={girls.length}
-                      colorFrom="#EC49B2"
-                      colorTo="#A569FF"
-                      avatars={girls.map(
-                        (g) => g.profile_pic_url ?? "https://i.pravatar.cc/60",
-                      )}
-                    />
-                    <Bar
-                      title="guys"
-                      count={guys.length}
-                      colorFrom="#4D7CFE"
-                      colorTo="#9EDCFF"
-                      avatars={guys.map(
-                        (g) => g.profile_pic_url ?? "https://i.pravatar.cc/60",
-                      )}
-                    />
+                    <View style={{ flexDirection: "row", gap: 12 }}>
+                      <Card title="girls" count={girls.length} from="#FF6BC1" to="#FFB3A7" avatars={girlsAvatars} tilt="left" />
+                      <Card title="guys" count={guys.length} from="#6AA8FF" to="#B6E1FF" avatars={guysAvatars} tilt="right" />
+                    </View>
+                    <Text style={{ textAlign: "center", marginTop: 8, opacity: 0.7, fontFamily: Fonts.rounded }}>And {others} others</Text>
                   </>
                 );
               })()}
@@ -362,100 +322,46 @@ export default function TrackDetailScreen() {
                 </Text>
               ) : (
                 <View style={{ gap: 12 }}>
-                  {filtered.slice(0, 10).map((u) => (
-                    <View
-                      key={u.id}
-                      style={{ flexDirection: "row", alignItems: "center" }}
-                    >
-                      <Image
-                        source={{
-                          uri: u.profile_pic_url ?? "https://i.pravatar.cc/60",
-                        }}
-                        style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: 18,
-                          marginRight: 10,
-                        }}
-                      />
-                      <Text style={{ fontFamily: Fonts.rounded }}>
-                        {u.username}
-                      </Text>
+              {filtered.slice(0, 10).map((u) => (
+                <TouchableOpacity
+                  key={u.id}
+                  activeOpacity={0.8}
+                  onPress={() => Linking.openURL(`https://instagram.com/${u.username}`)}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    backgroundColor: "#FFF",
+                    borderRadius: 14,
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                  }}
+                >
+                  <Image
+                    source={{ uri: u.profile_pic_url ?? "https://i.pravatar.cc/60" }}
+                    style={{ width: 40, height: 40, borderRadius: 20, marginRight: 12 }}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: "row", alignItems: "baseline" }}>
+                      
+                      {u.full_name ? (
+                        <Text style={{ fontFamily: Fonts.rounded, fontWeight: "bold" }}>{u.full_name}</Text>
+                      ) : null}
                     </View>
-                  ))}
+                    <Text style={{ fontFamily: Fonts.rounded, color: "#888", marginTop: 2 }}>
+                    <Text style={{ fontFamily: Fonts.rounded, fontWeight: "700", marginRight: 6 }}>@{u.username}</Text>
+
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color="#999" />
+                </TouchableOpacity>
+              ))}
                 </View>
               )}
             </View>
           </View>
         </SafeAreaView>
       </ScrollView>
-      <BottomSheet
-        index={0}
-        snapPoints={["30%"]}
-        enablePanDownToClose={false}
-        handleStyle={{ display: "none" as any }}
-        backgroundStyle={{
-          backgroundColor: "white",
-          borderTopLeftRadius: 24,
-          borderTopRightRadius: 24,
-        }}
-      >
-        <BottomSheetView
-          style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 }}
-        >
-          <View style={{ gap: 10, marginTop: 8, marginBottom: 16 }}>
-            <Text
-              style={{
-                fontSize: 18,
-                fontFamily: Fonts.rounded,
-                fontWeight: "600",
-              }}
-            >
-              ✓ Discover the truth in seconds
-            </Text>
-            <Text
-              style={{
-                fontSize: 18,
-                fontFamily: Fonts.rounded,
-                fontWeight: "600",
-              }}
-            >
-              ✓ Cancel anytime, no commitment
-            </Text>
-            <Text
-              style={{
-                fontSize: 18,
-                fontFamily: Fonts.rounded,
-                fontWeight: "600",
-              }}
-            >
-              ✓ Get notified when he follows someone
-            </Text>
-          </View>
-          <TouchableOpacity
-            style={{
-              marginTop: 16,
-              backgroundColor: "black",
-              paddingVertical: 22,
-              borderRadius: 18,
-              alignItems: "center",
-              marginBottom: 16,
-            }}
-            activeOpacity={0.9}
-          >
-            <Text
-              style={{
-                color: "white",
-                fontFamily: Fonts.rounded,
-                fontWeight: "700",
-                fontSize: 22,
-              }}
-            >
-              Unlock Now 🔒
-            </Text>
-          </TouchableOpacity>
-        </BottomSheetView>
-      </BottomSheet>
+      
     </LinearGradient>
   );
 }

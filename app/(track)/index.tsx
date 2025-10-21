@@ -39,11 +39,7 @@ export default function TrackSearchScreen() {
             source={require("@/assets/images/iSpy.png")}
             style={{ width: 100, height: 36, resizeMode: "contain" }}
           />
-          <TouchableOpacity
-            style={{ position: "absolute", right: 8, top: 0, padding: 8 }}
-          >
-            <Ionicons name="settings-outline" size={24} color="white" />
-          </TouchableOpacity>
+
         </View>
 
         <View style={{ flex: 1, alignItems: "center", paddingHorizontal: 24 }}>

@@ -44,7 +44,7 @@ export function AuthProvider({
       const savedTokens = await loadTokens();
       setTokens(savedTokens);
       const ob = await AsyncStorage.getItem(STORAGE_KEYS.onboardingComplete);
-      setOnboardingCompleteState(false); // TODO: remove this
+      setOnboardingCompleteState(ob === "true"); // TODO: remove this
       setBootstrapping(false);
     })();
   }, []);

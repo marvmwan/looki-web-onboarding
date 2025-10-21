@@ -104,7 +104,7 @@ export default {
         },
       },
       apiUrl: isDevelopment
-        ? "http://192.168.1.37:8000/ispy"
+        ? "http://192.168.1.183:8000/ispy"
         : "https://useskiniq.com/api/ispy",
     },
     owner: "boringbuildscompany",
