@@ -1,0 +1,366 @@
+import { RecentFollow, UserProfile } from "@/api/ig";
+import { Fonts } from "@/constants/theme";
+import { useTracking } from "@/contexts/TrackingContext";
+import BottomSheet, {
+  BottomSheetBackdrop,
+  BottomSheetView,
+} from "@gorhom/bottom-sheet";
+import { LinearGradient } from "expo-linear-gradient";
+import * as Notifications from "expo-notifications";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import React, { useEffect, useRef, useState } from "react";
+import { Alert, Image, Text, TouchableOpacity, View } from "react-native";
+
+export default function TrackLoadingScreen() {
+  const { username } = useLocalSearchParams<{ username: string }>();
+  const router = useRouter();
+  const [step, setStep] = useState(0);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [recentFollows, setRecentFollows] = useState<RecentFollow[]>([]);
+  const [showNotifPrompt, setShowNotifPrompt] = useState(false);
+  const sheetRef = useRef<BottomSheet>(null);
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const { fetchUserProfile, fetchRecentFollows } = useTracking();
+
+  useEffect(() => {
+    if (userProfile && recentFollows && step >= 2) {
+      router.replace({
+        pathname: "/(track)/detail",
+        params: {
+          username,
+          userProfile: JSON.stringify(userProfile),
+          recentFollows: JSON.stringify(recentFollows),
+        },
+      });
+    }
+  }, [userProfile, step, recentFollows, router, username]);
+
+  const startSyncingWithInstagram = async () => {
+    await fetchRecentFollows(username)
+      .then((follows) => {
+        setRecentFollows(follows);
+        setStep(2);
+        console.log("profile", userProfile);
+        // console.log('recent follows', follows);
+        // const t1 = setTimeout(
+        //   () => router.replace({ pathname: '/(track)/detail', params: { username, userProfile: JSON.stringify(userProfile), recentFollows: JSON.stringify(follows) } }),
+        //   800
+        // );
+        // timersRef.current.push(t1);
+      })
+      .catch((error) => {
+        console.error("Error fetching recent follows", error);
+        Alert.alert(
+          "Failed to fetch recent follows",
+          "Please make sure the username is correct and try again.",
+        );
+        router.back();
+      });
+  };
+
+  const startFetchingProfile = async () => {
+    await fetchUserProfile(username)
+      .then((profile) => {
+        setUserProfile(profile);
+        setStep(1);
+        // continueFlow();
+      })
+      .then(() => {
+        startSyncingWithInstagram();
+      })
+      .catch((error) => {
+        console.error("Error fetching user profile", error);
+        Alert.alert(
+          "Failed to fetch user profile",
+          "Please make sure the username is correct and try again.",
+        );
+        router.back();
+      });
+  };
+
+  useEffect(() => {
+    const t1 = setTimeout(async () => {
+      // setStep(1);
+      // After step 1, check notifications permission
+      try {
+        const perm = await Notifications.getPermissionsAsync();
+        if (perm.status !== "granted") {
+          setShowNotifPrompt(true);
+          // open sheet next frame
+          requestAnimationFrame(() => sheetRef.current?.expand());
+          return; // wait for user action
+        }
+        startFetchingProfile();
+      } catch {
+        startFetchingProfile();
+      }
+    }, 800);
+    timersRef.current.push(t1);
+    return () => {
+      timersRef.current.forEach((id) => clearTimeout(id));
+      timersRef.current = [];
+    };
+  }, [router, username]);
+
+  const requestNotifications = async () => {
+    try {
+      await Notifications.requestPermissionsAsync();
+      setShowNotifPrompt(false);
+      // proceed regardless; if granted, great; if denied, still continue
+      startFetchingProfile();
+    } catch {
+      setShowNotifPrompt(false);
+      startFetchingProfile();
+    }
+  };
+  console.log("step", step);
+
+  console.log("userProfileLoading", userProfile);
+
+  return (
+    <LinearGradient
+      colors={["#0073E6", "#00CCC5"]}
+      start={{ x: 0.5, y: 0 }}
+      end={{ x: 0.5, y: 1 }}
+      style={{ flex: 1 }}
+    >
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 24,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 48,
+            color: "white",
+            fontFamily: Fonts.rounded,
+            fontWeight: "bold",
+            marginBottom: 24,
+          }}
+        >
+          Tracking
+        </Text>
+        <View
+          style={{
+            alignSelf: "center",
+            backgroundColor: "rgba(255,255,255,0.95)",
+            borderRadius: 28,
+            padding: 12,
+            marginTop: 16,
+            marginBottom: 48,
+            flexDirection: "row",
+            alignItems: "center",
+          }}
+        >
+          {userProfile?.profile_pic_url ? (
+            <Image
+              source={{ uri: userProfile?.profile_pic_url }}
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 24,
+                marginRight: 10,
+              }}
+            />
+          ) : (
+            <View
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 24,
+                marginRight: 10,
+                backgroundColor: "#D3D3D3",
+              }}
+            />
+          )}
+          <View>
+            <Text style={{ fontFamily: Fonts.rounded, fontWeight: "bold" }}>
+              {userProfile?.full_name ?? (
+                <View
+                  style={{
+                    width: 100,
+                    height: 10,
+                    borderRadius: 5,
+                    backgroundColor: "#D3D3D3",
+                  }}
+                />
+              )}{" "}
+              @{username}
+            </Text>
+            <Text style={{ fontFamily: Fonts.rounded, opacity: 0.8 }}>
+              {userProfile?.follower_count ?? (
+                <View
+                  style={{
+                    width: 30,
+                    height: 10,
+                    borderRadius: 5,
+                    backgroundColor: "#D3D3D3",
+                  }}
+                />
+              )}{" "}
+              followers ·{" "}
+              {userProfile?.following_count ?? (
+                <View
+                  style={{
+                    width: 30,
+                    height: 10,
+                    borderRadius: 5,
+                    backgroundColor: "#D3D3D3",
+                  }}
+                />
+              )}{" "}
+              following
+            </Text>
+          </View>
+        </View>
+
+        <Text
+          style={{
+            fontSize: 20,
+            color: "white",
+            fontFamily: Fonts.rounded,
+            marginBottom: 8,
+          }}
+        >
+          {step >= 0 ? "Fetching Profile ✅" : "Fetching Profile"}
+        </Text>
+        <Text
+          style={{
+            fontSize: 20,
+            color: "white",
+            fontFamily: Fonts.rounded,
+            marginBottom: 8,
+            opacity: step >= 1 ? 1 : 0.5,
+          }}
+        >
+          {step >= 1 ? "Syncing with Instagram ✅" : "Syncing with Instagram"}
+        </Text>
+        <Text
+          style={{
+            fontSize: 20,
+            color: "white",
+            fontFamily: Fonts.rounded,
+            opacity: step >= 2 ? 1 : 0.5,
+          }}
+        >
+          {step >= 2 ? "Analyzing Followers ✅" : "Analyzing Followers ⌛"}
+        </Text>
+      </View>
+      {showNotifPrompt ? (
+        <BottomSheet
+          ref={sheetRef}
+          index={0}
+          snapPoints={["60%"]}
+          enablePanDownToClose
+          onClose={() => {
+            setShowNotifPrompt(false);
+            startFetchingProfile();
+          }}
+          backdropComponent={(props) => (
+            <BottomSheetBackdrop
+              {...props}
+              appearsOnIndex={0}
+              disappearsOnIndex={-1}
+              pressBehavior="close"
+            />
+          )}
+        >
+          <BottomSheetView
+            style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24 }}
+          >
+            <View style={{ alignItems: "center", marginTop: 8 }}>
+              <Text style={{ fontSize: 54 }}>🛎️</Text>
+            </View>
+            <Text
+              style={{
+                fontSize: 24,
+                fontWeight: "800",
+                textAlign: "center",
+                marginTop: 8,
+                marginBottom: 16,
+                fontFamily: Fonts.rounded,
+              }}
+            >
+              Get notified when {String(username ?? "").toUpperCase()} follows
+              or gets followed by someone
+            </Text>
+            <View style={{ gap: 12 }}>
+              {[
+                {
+                  message: "Your crush just followed a girl (she's hot) 💀",
+                  image: "https://randomuser.me/api/portraits/women/1.jpg",
+                },
+                {
+                  message: 'High school "bff" just unfollowed you 😊',
+                  image: "https://randomuser.me/api/portraits/women/2.jpg",
+                },
+                {
+                  message: "That girl from work just followed your bf 😱",
+                  image: "https://randomuser.me/api/portraits/women/3.jpg",
+                },
+              ].map((item, i) => (
+                <View
+                  key={i}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    backgroundColor: "#F2F2F2",
+                    padding: 12,
+                    borderRadius: 18,
+                  }}
+                >
+                  <Image
+                    source={{ uri: item.image }}
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 18,
+                      marginRight: 10,
+                    }}
+                  />
+                  <Text style={{ flex: 1, fontFamily: Fonts.rounded }}>
+                    {item.message}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            <TouchableOpacity
+              onPress={requestNotifications}
+              style={{
+                backgroundColor: "#000",
+                paddingVertical: 16,
+                borderRadius: 16,
+                alignItems: "center",
+                marginTop: 20,
+              }}
+            >
+              <Text
+                style={{
+                  color: "#fff",
+                  fontSize: 18,
+                  fontFamily: Fonts.rounded,
+                  fontWeight: "bold",
+                }}
+              >
+                Turn on notifications
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                sheetRef.current?.close();
+              }}
+              style={{ alignItems: "center", marginTop: 12 }}
+            >
+              <Text style={{ fontSize: 16, fontFamily: Fonts.rounded }}>
+                Not right now
+              </Text>
+            </TouchableOpacity>
+          </BottomSheetView>
+        </BottomSheet>
+      ) : null}
+    </LinearGradient>
+  );
+}

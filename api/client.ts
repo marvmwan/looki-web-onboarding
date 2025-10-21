@@ -1,16 +1,16 @@
-import { getAccess, loadTokens, saveTokens } from '@/services/tokenStore';
-import axios, { AxiosError, AxiosInstance } from 'axios';
-import Constants from 'expo-constants';
-import * as Localization from 'expo-localization';
+import { getAccess, loadTokens, saveTokens } from "@/services/tokenStore";
+import axios, { AxiosError, AxiosInstance } from "axios";
+import Constants from "expo-constants";
+import * as Localization from "expo-localization";
 
 const userTimezone = Localization.timezone;
 
-console.log('apiUrl', (Constants.expoConfig as any)?.extra?.apiUrl);
+console.log("apiUrl", (Constants.expoConfig as any)?.extra?.apiUrl);
 
 export const instance: AxiosInstance = axios.create({
   baseURL: (Constants.expoConfig as any)?.extra?.apiUrl,
   headers: {
-    'Content-Type': 'application/json',
+    "Content-Type": "application/json",
     Timezone: userTimezone,
   },
 });
@@ -48,14 +48,22 @@ instance.interceptors.response.use(
           try {
             const t = await loadTokens();
             const refreshToken = t?.refresh;
-            if (!refreshToken) throw new Error('No refresh token');
+            if (!refreshToken) throw new Error("No refresh token");
             const baseURL = (Constants.expoConfig as any)?.extra?.apiUrl;
             const { data } = await axios.post(
-              `${baseURL?.replace(/\/$/, '')}/api/jwt/refresh`,
+              `${baseURL?.replace(/\/$/, "")}/api/jwt/refresh`,
               { token: refreshToken },
-              { headers: { 'Content-Type': 'application/json', Timezone: userTimezone } }
+              {
+                headers: {
+                  "Content-Type": "application/json",
+                  Timezone: userTimezone,
+                },
+              },
             );
-            await saveTokens({ access: data.access, refresh: data.refresh ?? refreshToken });
+            await saveTokens({
+              access: data.access,
+              refresh: data.refresh ?? refreshToken,
+            });
           } finally {
             isRefreshing = false;
           }
@@ -72,7 +80,5 @@ instance.interceptors.response.use(
       });
     }
     return Promise.reject(error);
-  }
+  },
 );
-
-

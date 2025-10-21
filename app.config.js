@@ -39,6 +39,21 @@ export default {
     },
     plugins: [
       "expo-router",
+      // [
+      //   "expo-font",
+      //   {
+      //     fonts: [
+      //       "./assets/fonts/SF-Pro-Rounded-Black.otf",
+      //       "./assets/fonts/SF-Pro-Rounded-Bold.otf",
+      //       "./assets/fonts/SF-Pro-Rounded-Heavy.otf",
+      //       "./assets/fonts/SF-Pro-Rounded-Light.otf",
+      //       "./assets/fonts/SF-Pro-Rounded-Medium.otf",
+      //       "./assets/fonts/SF-Pro-Rounded-Regular.otf",
+      //       "./assets/fonts/SF-Pro-Rounded-Semibold.otf",
+      //       "./assets/fonts/SF-Pro-Rounded-Regular.otf",
+      //     ],
+      //   },
+      // ],
       [
         "expo-splash-screen",
         {
@@ -53,6 +68,17 @@ export default {
       ],
       "expo-notifications",
       "@bacons/apple-targets",
+      [
+        "expo-build-properties",
+        {
+          android: {
+            minSdkVersion: 26,
+          },
+          ios: {
+            deploymentTarget: "15.1", // or higher
+          },
+        },
+      ],
     ],
     experiments: {
       typedRoutes: true,
@@ -67,7 +93,8 @@ export default {
             ios: {
               appExtensions: [
                 {
-                  bundleIdentifier: "com.boringbuildscompany.ispy.notification-service",
+                  bundleIdentifier:
+                    "com.boringbuildscompany.ispy.notification-service",
                   targetName: "notificationservice",
                   entitlements: {},
                 },
@@ -77,10 +104,9 @@ export default {
         },
       },
       apiUrl: isDevelopment
-      ? "http://192.168.1.37:8000/api/ispy"
-      : "https://useskiniq.com/api/ispy",
+        ? "http://192.168.1.37:8000/ispy"
+        : "https://useskiniq.com/api/ispy",
     },
     owner: "boringbuildscompany",
   },
 };
-

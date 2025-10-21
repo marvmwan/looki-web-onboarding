@@ -1,5 +1,7 @@
 /** @type {import('@bacons/apple-targets/app.plugin').ConfigFunction} */
-module.exports = config => ({
+module.exports = (config) => ({
   type: "notification-service",
-  entitlements: { /* Add entitlements */ },
+  entitlements: {
+    /* Add entitlements */
+  },
 });

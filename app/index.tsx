@@ -1,5 +1,5 @@
-import { useAuth } from '@/contexts/AuthContext';
-import { Redirect } from 'expo-router';
+import { useAuth } from "@/contexts/AuthContext";
+import { Redirect } from "expo-router";
 
 export default function Index() {
   const { bootstrapping, onboardingComplete, isAuthenticated } = useAuth();
@@ -16,4 +16,3 @@ export default function Index() {
 
   return <Redirect href="/(tabs)" />;
 }
-

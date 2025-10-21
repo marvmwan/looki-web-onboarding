@@ -1,5 +1,5 @@
-import { STORAGE_KEYS } from '@/storage/keys';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { STORAGE_KEYS } from "@/storage/keys";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type Tokens = { access: string; refresh: string };
 
@@ -36,5 +36,3 @@ export async function clearTokens(): Promise<void> {
   inMemoryTokens = null;
   await AsyncStorage.removeItem(STORAGE_KEYS.tokens);
 }
-
-
