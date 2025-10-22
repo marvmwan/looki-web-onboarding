@@ -4,7 +4,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
-import { Image, Linking, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import {
+  Image,
+  Linking,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function TrackDetailScreen() {
@@ -45,7 +52,6 @@ export default function TrackDetailScreen() {
     return recentFollows;
   }, [filter, recentFollows]);
 
-
   return (
     <LinearGradient
       colors={["#0073E6", "#00CCC5"]}
@@ -79,7 +85,6 @@ export default function TrackDetailScreen() {
               source={require("@/assets/images/iSpy.png")}
               style={{ width: 100, height: 36, resizeMode: "contain" }}
             />
-
           </View>
           <View style={{ paddingHorizontal: 16 }}>
             <View
@@ -137,7 +142,9 @@ export default function TrackDetailScreen() {
                 }}
               >
                 Things to know about{" "}
-                {(userProfile?.full_name ?? username)?.toString().toUpperCase()}{" "}
+                {(userProfile?.full_name || `@${username}`)
+                  ?.toString()
+                  .toUpperCase()}{" "}
                 👀
               </Text>
               <Text
@@ -151,7 +158,9 @@ export default function TrackDetailScreen() {
                 he recently followed
               </Text>
               {(() => {
-                const girls = recentFollows.filter((u) => u.gender === "female");
+                const girls = recentFollows.filter(
+                  (u) => u.gender === "female",
+                );
                 const guys = recentFollows.filter((u) => u.gender === "male");
                 const Card = ({
                   title,
@@ -171,31 +180,89 @@ export default function TrackDetailScreen() {
                   <View
                     style={{
                       flex: 1,
-                      transform: [{ rotate: tilt === "left" ? "-8deg" : "8deg" }],
+                      transform: [
+                        { rotate: tilt === "left" ? "-8deg" : "8deg" },
+                      ],
                       shadowColor: "#000",
                       shadowOpacity: 0.15,
                       shadowRadius: 8,
                       shadowOffset: { width: 0, height: 4 },
                     }}
                   >
-                    <View style={{ backgroundColor: "white", borderRadius: 28, padding: 6 }}>
+                    <View
+                      style={{
+                        backgroundColor: "white",
+                        borderRadius: 28,
+                        padding: 6,
+                      }}
+                    >
                       <LinearGradient
                         colors={[from, to]}
                         start={{ x: 0, y: 0 }}
                         end={{ x: 0, y: 1 }}
-                        style={{ borderRadius: 22, padding: 16, height: 180, justifyContent: "space-between" }}
+                        style={{
+                          borderRadius: 22,
+                          padding: 16,
+                          height: 180,
+                          justifyContent: "space-between",
+                        }}
                       >
                         <View>
-                          <Text style={{ color: "white", fontSize: 44, fontWeight: "900", fontFamily: Fonts.rounded }}>{count}</Text>
-                          <Text style={{ color: "white", fontSize: 18, fontFamily: Fonts.rounded }}>{title}</Text>
+                          <Text
+                            style={{
+                              color: "white",
+                              fontSize: 44,
+                              fontWeight: "900",
+                              fontFamily: Fonts.rounded,
+                            }}
+                          >
+                            {count}
+                          </Text>
+                          <Text
+                            style={{
+                              color: "white",
+                              fontSize: 18,
+                              fontFamily: Fonts.rounded,
+                            }}
+                          >
+                            {title}
+                          </Text>
                         </View>
-                        <View style={{ flexDirection: "row", alignItems: "center" }}>
+                        <View
+                          style={{ flexDirection: "row", alignItems: "center" }}
+                        >
                           {avatars.slice(0, 4).map((a, i) => (
-                            <Image key={i} source={{ uri: a }} style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: "white", marginRight: -14 }} />
+                            <Image
+                              key={i}
+                              source={{ uri: a }}
+                              style={{
+                                width: 32,
+                                height: 32,
+                                borderRadius: 16,
+                                borderWidth: 2,
+                                borderColor: "white",
+                                marginRight: -14,
+                              }}
+                            />
                           ))}
                           {avatars.length > 4 ? (
-                            <View style={{ marginLeft: 2, backgroundColor: "white", borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4 }}>
-                              <Text style={{ fontWeight: "700", fontFamily: Fonts.rounded }}>+{avatars.length - 4}</Text>
+                            <View
+                              style={{
+                                marginLeft: 2,
+                                backgroundColor: "white",
+                                borderRadius: 14,
+                                paddingHorizontal: 10,
+                                paddingVertical: 4,
+                              }}
+                            >
+                              <Text
+                                style={{
+                                  fontWeight: "700",
+                                  fontFamily: Fonts.rounded,
+                                }}
+                              >
+                                +{avatars.length - 4}
+                              </Text>
                             </View>
                           ) : null}
                         </View>
@@ -203,16 +270,46 @@ export default function TrackDetailScreen() {
                     </View>
                   </View>
                 );
-                const girlsAvatars = girls.map((g) => g.profile_pic_url ?? "https://i.pravatar.cc/60");
-                const guysAvatars = guys.map((g) => g.profile_pic_url ?? "https://i.pravatar.cc/60");
-                const others = Math.max(0, recentFollows.length - girls.length - guys.length);
+                const girlsAvatars = girls.map(
+                  (g) => g.profile_pic_url ?? "https://i.pravatar.cc/60",
+                );
+                const guysAvatars = guys.map(
+                  (g) => g.profile_pic_url ?? "https://i.pravatar.cc/60",
+                );
+                const others = Math.max(
+                  0,
+                  recentFollows.length - girls.length - guys.length,
+                );
                 return (
                   <>
                     <View style={{ flexDirection: "row", gap: 12 }}>
-                      <Card title="girls" count={girls.length} from="#FF6BC1" to="#FFB3A7" avatars={girlsAvatars} tilt="left" />
-                      <Card title="guys" count={guys.length} from="#6AA8FF" to="#B6E1FF" avatars={guysAvatars} tilt="right" />
+                      <Card
+                        title="girls"
+                        count={girls.length}
+                        from="#FF6BC1"
+                        to="#FFB3A7"
+                        avatars={girlsAvatars}
+                        tilt="left"
+                      />
+                      <Card
+                        title="guys"
+                        count={guys.length}
+                        from="#6AA8FF"
+                        to="#B6E1FF"
+                        avatars={guysAvatars}
+                        tilt="right"
+                      />
                     </View>
-                    <Text style={{ textAlign: "center", marginTop: 8, opacity: 0.7, fontFamily: Fonts.rounded }}>And {others} others</Text>
+                    <Text
+                      style={{
+                        textAlign: "center",
+                        marginTop: 8,
+                        opacity: 0.7,
+                        fontFamily: Fonts.rounded,
+                      }}
+                    >
+                      And {others} others
+                    </Text>
                   </>
                 );
               })()}
@@ -234,8 +331,11 @@ export default function TrackDetailScreen() {
                   marginBottom: 12,
                 }}
               >
-                Who {userProfile?.full_name ?? username} recently followed (
-                {recentFollows.length})
+                Who{" "}
+                {(userProfile?.full_name || `@${username}`)
+                  ?.toString()
+                  .toUpperCase()}{" "}
+                recently followed ({recentFollows.length})
               </Text>
               {/* Filter row */}
               <View
@@ -322,46 +422,78 @@ export default function TrackDetailScreen() {
                 </Text>
               ) : (
                 <View style={{ gap: 12 }}>
-              {filtered.slice(0, 10).map((u) => (
-                <TouchableOpacity
-                  key={u.id}
-                  activeOpacity={0.8}
-                  onPress={() => Linking.openURL(`https://instagram.com/${u.username}`)}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    backgroundColor: "#FFF",
-                    borderRadius: 14,
-                    paddingHorizontal: 12,
-                    paddingVertical: 10,
-                  }}
-                >
-                  <Image
-                    source={{ uri: u.profile_pic_url ?? "https://i.pravatar.cc/60" }}
-                    style={{ width: 40, height: 40, borderRadius: 20, marginRight: 12 }}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: "row", alignItems: "baseline" }}>
-                      
-                      {u.full_name ? (
-                        <Text style={{ fontFamily: Fonts.rounded, fontWeight: "bold" }}>{u.full_name}</Text>
-                      ) : null}
-                    </View>
-                    <Text style={{ fontFamily: Fonts.rounded, color: "#888", marginTop: 2 }}>
-                    <Text style={{ fontFamily: Fonts.rounded, fontWeight: "700", marginRight: 6 }}>@{u.username}</Text>
-
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color="#999" />
-                </TouchableOpacity>
-              ))}
+                  {filtered.slice(0, 10).map((u) => (
+                    <TouchableOpacity
+                      key={u.id}
+                      activeOpacity={0.8}
+                      onPress={() =>
+                        Linking.openURL(`https://instagram.com/${u.username}`)
+                      }
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        backgroundColor: "#FFF",
+                        borderRadius: 14,
+                        paddingHorizontal: 12,
+                        paddingVertical: 10,
+                      }}
+                    >
+                      <Image
+                        source={{
+                          uri: u.profile_pic_url ?? "https://i.pravatar.cc/60",
+                        }}
+                        style={{
+                          width: 40,
+                          height: 40,
+                          borderRadius: 20,
+                          marginRight: 12,
+                        }}
+                      />
+                      <View style={{ flex: 1 }}>
+                        <View
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "baseline",
+                          }}
+                        >
+                          {u.full_name ? (
+                            <Text
+                              style={{
+                                fontFamily: Fonts.rounded,
+                                fontWeight: "bold",
+                              }}
+                            >
+                              {u.full_name}
+                            </Text>
+                          ) : null}
+                        </View>
+                        <Text
+                          style={{
+                            fontFamily: Fonts.rounded,
+                            color: "#888",
+                            marginTop: 2,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontFamily: Fonts.rounded,
+                              fontWeight: "700",
+                              marginRight: 6,
+                            }}
+                          >
+                            @{u.username}
+                          </Text>
+                        </Text>
+                      </View>
+                      <Ionicons name="chevron-forward" size={20} color="#999" />
+                    </TouchableOpacity>
+                  ))}
                 </View>
               )}
             </View>
           </View>
         </SafeAreaView>
       </ScrollView>
-      
     </LinearGradient>
   );
 }

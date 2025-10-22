@@ -51,7 +51,11 @@ type TrackingContextValue = {
   removeFromTracked: (username: string) => Promise<void>;
 
   // Data fetchers
-  fetchRecentFollows: (username: string) => Promise<RecentFollow[]>;
+  fetchRecentFollows: (
+    username: string,
+    is_private: boolean,
+    is_subscribed: boolean,
+  ) => Promise<RecentFollow[]>;
   fetchUserProfile: (username: string) => Promise<UserProfile>;
 };
 
@@ -137,9 +141,16 @@ export function TrackingProvider({ children }: { children: React.ReactNode }) {
     setTracked((prev) => prev.filter((t) => t.username !== username));
   }, []);
 
-  const fetchRecentFollows = useCallback(async (username: string) => {
-    return await getRecentFollows(username);
-  }, []);
+  const fetchRecentFollows = useCallback(
+    async (
+      username: string,
+      is_private: boolean = false,
+      is_subscribed: boolean = false,
+    ) => {
+      return await getRecentFollows(username, is_private, is_subscribed);
+    },
+    [],
+  );
 
   const fetchUserProfile = useCallback(async (username: string) => {
     return await getUserProfile(username);

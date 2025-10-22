@@ -76,9 +76,9 @@ function RootLayoutNav() {
 export default function RootLayout() {
   return (
     <GestureHandlerRootView>
-      <SuperwallProvider apiKeys={{ ios: "pk_IOeSmRPXYFuz-LYVjLXdQ" /* android: API_KEY */ }}>
-
-
+      <SuperwallProvider
+        apiKeys={{ ios: "pk_IOeSmRPXYFuz-LYVjLXdQ" /* android: API_KEY */ }}
+      >
         <AuthProvider>
           <TrackingProvider>
             <RootLayoutNav />

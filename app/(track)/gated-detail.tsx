@@ -2,12 +2,20 @@ import type { RecentFollow, UserProfile } from "@/api/ig";
 import { Fonts } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import BottomSheet, { BottomSheetView } from "@gorhom/bottom-sheet";
-import { BlurView } from 'expo-blur';
+import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { usePlacement } from "expo-superwall";
 import React, { useMemo, useState } from "react";
-import { Image, Linking, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import {
+  Image,
+  Linking,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -36,14 +44,35 @@ export default function GatedTrackDetailScreen() {
       console.log("Paywall Dismissed:", info, "Result:", result);
       if (result.type === "purchased" || result.type === "restored") {
         // trackEvent("Subscription Purchased", { answers });
-        router.replace({ pathname: "/(track)/detail", params: { username, userProfile: JSON.stringify(userProfile), recentFollows: JSON.stringify(recentFollows) } });
+        if (userProfile?.is_private) {
+          router.replace({
+            pathname: "/(track)/connect-instagram",
+            params: { username },
+          });
+        } else {
+          router.replace({
+            pathname: "/(track)/detail",
+            params: {
+              username,
+              userProfile: JSON.stringify(userProfile),
+              recentFollows: JSON.stringify(recentFollows),
+            },
+          });
+        }
       } else {
         // trackEvent("Paywall Dismissed", { answers });
       }
     },
     onSkip: (reason) => {
       console.log("Paywall Skipped:", reason.type);
-      router.replace({ pathname: "/(track)/detail", params: { username, userProfile: JSON.stringify(userProfile), recentFollows: JSON.stringify(recentFollows) } });
+      router.replace({
+        pathname: "/(track)/detail",
+        params: {
+          username,
+          userProfile: JSON.stringify(userProfile),
+          recentFollows: JSON.stringify(recentFollows),
+        },
+      });
     },
   });
 
@@ -80,6 +109,8 @@ export default function GatedTrackDetailScreen() {
     return recentFollows;
   }, [filter, recentFollows]);
 
+  console.log(userProfile);
+
   return (
     <LinearGradient
       colors={["#0073E6", "#00CCC5"]}
@@ -113,7 +144,6 @@ export default function GatedTrackDetailScreen() {
               source={require("@/assets/images/iSpy.png")}
               style={{ width: 100, height: 36, resizeMode: "contain" }}
             />
-
           </View>
           <View style={{ paddingHorizontal: 16 }}>
             <View
@@ -150,6 +180,29 @@ export default function GatedTrackDetailScreen() {
                   {userProfile?.follower_count ?? "-"} followers ·{" "}
                   {userProfile?.following_count ?? "-"} following
                 </Text>
+                {userProfile?.is_private && (
+                  <View
+                    style={{
+                      backgroundColor: "red",
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      borderRadius: 12,
+                      marginTop: 4,
+                      alignSelf: "flex-start",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: "white",
+                        fontFamily: Fonts.rounded,
+                        fontSize: 12,
+                        fontWeight: "600",
+                      }}
+                    >
+                      Private Account 🤫
+                    </Text>
+                  </View>
+                )}
               </View>
             </View>
 
@@ -171,7 +224,9 @@ export default function GatedTrackDetailScreen() {
                 }}
               >
                 Things to know about{" "}
-                {(userProfile?.full_name ?? username)?.toString().toUpperCase()}{" "}
+                {(userProfile?.full_name || `@${username}`)
+                  ?.toString()
+                  .toUpperCase()}{" "}
                 👀
               </Text>
               <Text
@@ -302,8 +357,11 @@ export default function GatedTrackDetailScreen() {
                   marginBottom: 12,
                 }}
               >
-                Who {userProfile?.full_name ?? username} recently followed (
-                {recentFollows.length})
+                Who{" "}
+                {(userProfile?.full_name || `@${username}`)
+                  ?.toString()
+                  .toUpperCase()}{" "}
+                recently followed ({recentFollows.length})
               </Text>
               {/* Filter row */}
               <View
@@ -391,45 +449,89 @@ export default function GatedTrackDetailScreen() {
               ) : (
                 <View style={{ gap: 12 }}>
                   {filtered.slice(0, 10).map((u) => (
-                <TouchableOpacity
-                  key={u.id}
-                  activeOpacity={0.8}
-                  onPress={() => Linking.openURL(`https://instagram.com/${u.username}`)}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    backgroundColor: "#FFF",
-                    borderRadius: 14,
-                    paddingHorizontal: 12,
-                    paddingVertical: 10,
-                  }}
-                >
-                  <Image
-                    source={{ uri: u.profile_pic_url ?? "https://i.pravatar.cc/60" }}
-                    style={{ width: 40, height: 40, borderRadius: 20, marginRight: 12 }}
-                    // blur avatar so user cannot identify
-                    blurRadius={6}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: "row", alignItems: "baseline" }}>
-                      
-                      {u.full_name ? (
-                        <BlurView intensity={100} tint="light" style={{ flex: 1 }}>
-                        <Text style={{ fontFamily: Fonts.rounded, fontWeight: "bold" }}>{u.full_name}</Text>
+                    <TouchableOpacity
+                      key={u.id}
+                      activeOpacity={0.8}
+                      onPress={() =>
+                        Linking.openURL(`https://instagram.com/${u.username}`)
+                      }
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        backgroundColor: "#FFF",
+                        borderRadius: 14,
+                        paddingHorizontal: 12,
+                        paddingVertical: 10,
+                      }}
+                    >
+                      <Image
+                        source={{
+                          uri: u.profile_pic_url ?? "https://i.pravatar.cc/60",
+                        }}
+                        style={{
+                          width: 40,
+                          height: 40,
+                          borderRadius: 20,
+                          marginRight: 12,
+                        }}
+                        // blur avatar so user cannot identify
+                        blurRadius={6}
+                      />
 
-                        </BlurView>
-                      ) : null}
-                    </View>
-                    <Text style={{ fontFamily: Fonts.rounded, color: "#888", marginTop: 2 }}>
-                    <BlurView intensity={100} tint="light" style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: Fonts.rounded, fontWeight: "700", marginRight: 6 }}>@{u.username}</Text>
+                      <View style={{ flex: 1, flexDirection: "column" }}>
+                        <View
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "baseline",
+                          }}
+                        >
+                          {u.full_name ? (
+                            <>
+                              <Text
+                                style={{
+                                  fontFamily: Fonts.rounded,
+                                  fontWeight: "bold",
+                                }}
+                              >
+                                {u.full_name}
+                              </Text>
+                              <BlurView
+                                intensity={10}
+                                style={{ ...StyleSheet.absoluteFillObject }}
+                              />
+                            </>
+                          ) : null}
+                        </View>
+                        <View>
+                          <BlurView
+                            intensity={10}
+                            style={{ ...StyleSheet.absoluteFillObject }}
+                          >
+                            <Text
+                              style={{
+                                fontFamily: Fonts.rounded,
+                                color: "#888",
+                                marginTop: 2,
+                              }}
+                            >
+                              <Text
+                                style={{
+                                  fontFamily: Fonts.rounded,
+                                  fontWeight: "700",
+                                  marginRight: 6,
+                                }}
+                              >
+                                @{u.username}
+                              </Text>
+                            </Text>
+                          </BlurView>
+                        </View>
+                        {/* <BlurView intensity={10}  style={{  ...StyleSheet.absoluteFillObject}}/> */}
+                      </View>
 
-                    </BlurView>
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color="#999" />
-                </TouchableOpacity>
-              ))}
+                      <Ionicons name="chevron-forward" size={20} color="#999" />
+                    </TouchableOpacity>
+                  ))}
                 </View>
               )}
             </View>

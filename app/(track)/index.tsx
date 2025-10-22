@@ -39,7 +39,6 @@ export default function TrackSearchScreen() {
             source={require("@/assets/images/iSpy.png")}
             style={{ width: 100, height: 36, resizeMode: "contain" }}
           />
-
         </View>
 
         <View style={{ flex: 1, alignItems: "center", paddingHorizontal: 24 }}>

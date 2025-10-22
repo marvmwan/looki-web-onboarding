@@ -10,7 +10,14 @@ import * as Notifications from "expo-notifications";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useUser } from "expo-superwall";
 import React, { useEffect, useRef, useState } from "react";
-import { Alert, Image, Text, TouchableOpacity, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 export default function TrackLoadingScreen() {
   const { subscriptionStatus } = useUser();
@@ -27,6 +34,9 @@ export default function TrackLoadingScreen() {
   useEffect(() => {
     if (userProfile && recentFollows && step >= 2) {
       if (subscriptionStatus.status === "ACTIVE") {
+        // if (userProfile?.is_private) {
+        //   router.replace({ pathname: "/(track)/connect-instagram", params: { username, userProfile: JSON.stringify(userProfile) } });
+        // } else {
         router.replace({
           pathname: "/(track)/detail",
           params: {
@@ -35,33 +45,62 @@ export default function TrackLoadingScreen() {
             recentFollows: JSON.stringify(recentFollows),
           },
         });
+        // }
       } else {
-      router.replace({
-        pathname: "/(track)/gated-detail",
-        params: {
-          username,
-          userProfile: JSON.stringify(userProfile),
-          recentFollows: JSON.stringify(recentFollows),
-        },
-      });
-    }
+        router.replace({
+          pathname: "/(track)/gated-detail",
+          params: {
+            username,
+            userProfile: JSON.stringify(userProfile),
+            recentFollows: JSON.stringify(recentFollows),
+          },
+        });
+      }
     }
   }, [userProfile, step, recentFollows, router, username]);
 
-  const startSyncingWithInstagram = async () => {
-    await fetchRecentFollows(username)
-      .then((follows) => {
-        setRecentFollows(follows);
-        setStep(2);
-      })
-      .catch((error) => {
-        console.error("Error fetching recent follows", error);
+  const startSyncingWithInstagram = async (
+    is_private: boolean,
+    is_subscribed: boolean,
+  ) => {
+    try {
+      const follows = await fetchRecentFollows(
+        username,
+        is_private,
+        is_subscribed,
+      );
+      console.log("follows", follows);
+      setRecentFollows(follows);
+      setStep(2);
+    } catch (err: any) {
+      console.log("err", err);
+      const code = err?.response?.data?.code || err?.code;
+      const message =
+        err?.response?.data?.error || "Failed to fetch recent follows";
+      console.error("Error fetching recent follows", err);
+      if (code === "no_session" || code === "private_account") {
         Alert.alert(
-          "Failed to fetch recent follows",
-          "Please make sure the username is correct and try again.",
+          "Instagram needed",
+          message || "Please connect Instagram to continue.",
+          [
+            {
+              text: "OK",
+              onPress: () =>
+                router.replace({
+                  pathname: "/(track)/connect-instagram",
+                  params: { username },
+                }),
+            },
+          ],
+        );
+      } else {
+        Alert.alert(
+          "Error",
+          "Something went wrong. Please verify the username and try again.",
         );
         router.back();
-      });
+      }
+    }
   };
 
   const startFetchingProfile = async () => {
@@ -69,10 +108,10 @@ export default function TrackLoadingScreen() {
       .then((profile) => {
         setUserProfile(profile);
         setStep(1);
-        // continueFlow();
-      })
-      .then(() => {
-        startSyncingWithInstagram();
+        startSyncingWithInstagram(
+          profile.is_private,
+          subscriptionStatus.status === "ACTIVE",
+        );
       })
       .catch((error) => {
         console.error("Error fetching user profile", error);
@@ -119,7 +158,6 @@ export default function TrackLoadingScreen() {
       startFetchingProfile();
     }
   };
-
 
   return (
     <LinearGradient
@@ -220,38 +258,85 @@ export default function TrackLoadingScreen() {
             </Text>
           </View>
         </View>
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "center",
+            marginBottom: 8,
+          }}
+        >
+          <View>
+            <Text
+              style={{
+                fontSize: 20,
+                color: "white",
+                fontFamily: Fonts.rounded,
+                marginBottom: 8,
+              }}
+            >
+              {step > 0 ? "Fetching Profile ✅" : "Fetching Profile"}
+            </Text>
+          </View>
+          <View>
+            {step <= 0 && (
+              <ActivityIndicator
+                size="small"
+                color="white"
+                style={{ marginLeft: 8, padding: 4 }}
+              />
+            )}
+          </View>
+        </View>
 
-        <Text
-          style={{
-            fontSize: 20,
-            color: "white",
-            fontFamily: Fonts.rounded,
-            marginBottom: 8,
-          }}
-        >
-          {step >= 0 ? "Fetching Profile ✅" : "Fetching Profile"}
-        </Text>
-        <Text
-          style={{
-            fontSize: 20,
-            color: "white",
-            fontFamily: Fonts.rounded,
-            marginBottom: 8,
-            opacity: step >= 1 ? 1 : 0.5,
-          }}
-        >
-          {step >= 1 ? "Syncing with Instagram ✅" : "Syncing with Instagram"}
-        </Text>
-        <Text
-          style={{
-            fontSize: 20,
-            color: "white",
-            fontFamily: Fonts.rounded,
-            opacity: step >= 2 ? 1 : 0.5,
-          }}
-        >
-          {step >= 2 ? "Analyzing Followers ✅" : "Analyzing Followers ⌛"}
-        </Text>
+        <View style={{ flexDirection: "row", marginBottom: 8 }}>
+          <View>
+            <Text
+              style={{
+                fontSize: 20,
+                color: "white",
+                fontFamily: Fonts.rounded,
+                opacity: step >= 1 ? 1 : 0.5,
+              }}
+            >
+              {step >= 1
+                ? "Syncing with Instagram ✅"
+                : "Syncing with Instagram"}
+            </Text>
+          </View>
+
+          <View>
+            {step < 1 && (
+              <ActivityIndicator
+                size="small"
+                color="white"
+                style={{ marginLeft: 8, padding: 4 }}
+              />
+            )}
+          </View>
+        </View>
+        <View style={{ flexDirection: "row", marginBottom: 8 }}>
+          <View>
+            <Text
+              style={{
+                fontSize: 20,
+                color: "white",
+                fontFamily: Fonts.rounded,
+                opacity: step >= 2 ? 1 : 0.5,
+              }}
+            >
+              {step >= 2 ? "Analyzing Followers ✅" : "Analyzing Followers"}
+            </Text>
+          </View>
+          <View>
+            {step < 2 && (
+              <ActivityIndicator
+                size="small"
+                color="white"
+                style={{ marginLeft: 8, padding: 4 }}
+              />
+            )}
+          </View>
+        </View>
       </View>
       {showNotifPrompt ? (
         <BottomSheet

@@ -21,11 +21,13 @@ export type IgLoginStatusResponse = {
 
 export type TrackedUser = {
   username: string;
-  displayName?: string;
-  avatarUrl?: string;
-  id: string;
-  followersCount?: number;
-  followingCount?: number;
+  full_name?: string;
+  profile_pic_url?: string;
+  is_private: boolean;
+  follower_count?: number;
+  following_count?: number;
+  tracking_followers?: boolean;
+  tracking_following?: boolean;
 };
 
 export type RecentFollow = {
@@ -85,18 +87,23 @@ export async function igLoginSubmitCode(
 // Tracked users / subscriptions
 export async function getSubscribed(): Promise<TrackedUser[]> {
   const { data } = await instance.get("/subscribe");
-  return data;
+  return data.targets;
 }
 
-export async function subscribe(
-  username: string,
-  opts?: { notify_new_followers?: boolean; notify_new_following?: boolean },
-): Promise<void> {
-  await instance.post("/subscribe", { username, ...opts });
+export async function subscribe(username: string): Promise<void> {
+  await instance.post("/subscribe", {
+    username,
+    notify_new_followers: true,
+    notify_new_following: true,
+  });
 }
 
 export async function unsubscribe(username: string): Promise<void> {
-  await instance.delete("/subscribe", { data: { username } });
+  await instance.post("/subscribe", {
+    username,
+    notify_new_followers: false,
+    notify_new_following: false,
+  });
 }
 
 // Fetch a user's profile
@@ -108,9 +115,11 @@ export async function getUserProfile(username: string): Promise<UserProfile> {
 // Recent follows for a user
 export async function getRecentFollows(
   username: string,
+  is_private: boolean = false,
+  is_subscribed: boolean = false,
 ): Promise<RecentFollow[]> {
   const { data } = await instance.get("/recent-follows", {
-    params: { username },
+    params: { username, is_private, is_subscribed },
   });
   return data;
 }

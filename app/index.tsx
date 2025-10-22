@@ -1,3 +1,4 @@
+import { getSubscribed, subscribe, TrackedUser, unsubscribe } from "@/api/ig";
 import { Fonts } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { Ionicons } from "@expo/vector-icons";
@@ -6,15 +7,48 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Notifications from "expo-notifications";
 import { Redirect, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import { Image, Linking, Text, TouchableOpacity, View } from "react-native";
+import {
+  Image,
+  Linking,
+  RefreshControl,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function Index() {
-  const { bootstrapping, onboardingComplete, isAuthenticated, signInGuest } = useAuth();
+  const { bootstrapping, onboardingComplete, isAuthenticated, signInGuest } =
+    useAuth();
   const [notifOn, setNotifOn] = useState<boolean | null>(null);
   const attemptedRef = useRef(false);
   const router = useRouter();
   const sheetRef = useRef<BottomSheet>(null);
+  const [tracked, setTracked] = useState<TrackedUser[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+  const goToTrack = (username: string) => {
+    router.push({ pathname: "/(track)/loading", params: { username } });
+  };
+
+  const toggleNotifications = async (username: string, isOn: boolean) => {
+    try {
+      if (isOn) {
+        console.log("unsubscribing", username);
+        await unsubscribe(username);
+      } else {
+        await subscribe(username);
+      }
+      const list = await getSubscribed();
+      setTracked(list || []);
+    } catch (e: any) {
+      const msg =
+        e?.response?.data?.error ||
+        e?.message ||
+        "Failed to update notifications";
+      alert(msg);
+    }
+  };
 
   useEffect(() => {
     (async () => {
@@ -26,6 +60,33 @@ export default function Index() {
       }
     })();
   }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const list = await getSubscribed();
+        if (mounted) setTracked(list || []);
+      } catch {
+        if (mounted) setTracked([]);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const onRefresh = async () => {
+    try {
+      setRefreshing(true);
+      const list = await getSubscribed();
+      setTracked(list || []);
+    } catch {
+      // ignore errors on pull-to-refresh
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   // New behavior: if onboarding is complete but not authed, sign in as guest here
   useEffect(() => {
@@ -41,99 +102,427 @@ export default function Index() {
 
   // Show Home UI either way while guest sign-in happens
   return (
-    <LinearGradient colors={["#0073E6", "#00CCC5"]} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={{ flex: 1 }}>
+    <LinearGradient
+      colors={["#0073E6", "#00CCC5"]}
+      start={{ x: 0.5, y: 0 }}
+      end={{ x: 0.5, y: 1 }}
+      style={{ flex: 1 }}
+    >
       <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom"]}>
-        <View style={{ paddingHorizontal: 16, paddingTop: 8, alignItems: "center", marginBottom: 48 }}>
-          <Image source={require("@/assets/images/iSpy.png")} style={{ width: 100, height: 36, resizeMode: "contain" }} />
-          <TouchableOpacity onPress={() => sheetRef.current?.expand()} style={{ position: "absolute", right: 8, top: 0, padding: 8 }}>
-            <Ionicons name="settings-outline" size={24} color="white" />
-          </TouchableOpacity>
-        </View>
-
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 24, marginTop: 48 }}>
-          <View style={{ flex: 1,  width: "100%"}}>
-          <Text style={{ fontSize: 42, color: "white", fontFamily: Fonts.rounded, fontWeight: "800", alignSelf: "flex-start" }}>My Targets</Text>
-
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: 32 }}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor="#ffffff"
+            />
+          }
+        >
+          <View
+            style={{
+              paddingHorizontal: 16,
+              paddingTop: 8,
+              alignItems: "center",
+              marginBottom: 48,
+            }}
+          >
+            <Image
+              source={require("@/assets/images/iSpy.png")}
+              style={{ width: 100, height: 36, resizeMode: "contain" }}
+            />
+            <TouchableOpacity
+              onPress={() => sheetRef.current?.expand()}
+              style={{ position: "absolute", right: 8, top: 0, padding: 8 }}
+            >
+              <Ionicons name="settings-outline" size={24} color="white" />
+            </TouchableOpacity>
           </View>
-          <View style={{ flex: 4,  alignItems: "center",justifyContent: "center",  width: "100%", marginBottom: 48}}>
-              <Text style={{ fontSize: 28, color: "white", fontFamily: Fonts.rounded, fontWeight: "700",  marginBottom: 8 }}>No targets found 😬</Text>
-          <Text style={{ color: "white", opacity: 0.9, textAlign: "center", fontFamily: Fonts.rounded }}>Start tracking someone by tapping the button below</Text>
-          </View>
-        
-        </View>
 
+          <View style={{ paddingHorizontal: 16, marginTop: 24 }}>
+            <Text
+              style={{
+                fontSize: 42,
+                color: "white",
+                fontFamily: Fonts.rounded,
+                fontWeight: "800",
+                marginBottom: 16,
+              }}
+            >
+              My Targets
+            </Text>
+            {tracked.length === 0 ? (
+              <View
+                style={{
+                  alignItems: "center",
+                  justifyContent: "center",
+                  marginBottom: 48,
+                  height: 350,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 28,
+                    color: "white",
+                    fontFamily: Fonts.rounded,
+                    fontWeight: "700",
+                    marginBottom: 8,
+                  }}
+                >
+                  No targets found 😬
+                </Text>
+                <Text
+                  style={{
+                    color: "white",
+                    opacity: 0.9,
+                    textAlign: "center",
+                    fontFamily: Fonts.rounded,
+                  }}
+                >
+                  Start tracking someone by tapping the button below
+                </Text>
+              </View>
+            ) : (
+              <View style={{ gap: 12 }}>
+                {tracked.map((t) => {
+                  const notifOn = !!(
+                    t.tracking_followers || t.tracking_following
+                  );
+                  return (
+                    <View
+                      key={t.username}
+                      style={{
+                        backgroundColor: "white",
+                        borderRadius: 18,
+                        padding: 12,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        shadowColor: "#000",
+                        shadowOpacity: 0.05,
+                        shadowRadius: 8,
+                      }}
+                    >
+                      <TouchableOpacity
+                        onPress={() => goToTrack(t.username)}
+                        activeOpacity={0.8}
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          flex: 1,
+                        }}
+                      >
+                        <Image
+                          source={{
+                            uri:
+                              t.profile_pic_url || "https://i.pravatar.cc/80",
+                          }}
+                          style={{
+                            width: 48,
+                            height: 48,
+                            borderRadius: 24,
+                            marginRight: 12,
+                          }}
+                        />
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={{
+                              fontFamily: Fonts.rounded,
+                              fontWeight: "700",
+                            }}
+                          >
+                            @{t.username}
+                          </Text>
+                          <Text
+                            style={{
+                              fontFamily: Fonts.rounded,
+                              color: "#6B7280",
+                            }}
+                          >
+                            {t.follower_count ?? "-"} followers ·{" "}
+                            {t.following_count ?? "-"} following
+                          </Text>
+                        </View>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => toggleNotifications(t.username, notifOn)}
+                        activeOpacity={0.7}
+                        style={{
+                          alignItems: "center",
+                          paddingHorizontal: 6,
+                          paddingVertical: 4,
+                        }}
+                      >
+                        <Ionicons
+                          name={
+                            notifOn
+                              ? "notifications-outline"
+                              : "notifications-off-outline"
+                          }
+                          size={20}
+                          color={notifOn ? "#111827" : "#9CA3AF"}
+                        />
+                        <Text
+                          style={{
+                            fontFamily: Fonts.rounded,
+                            color: notifOn ? "#111827" : "#9CA3AF",
+                            fontSize: 12,
+                          }}
+                        >
+                          {notifOn ? "On" : "Off"}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+        </ScrollView>
         {/* Notifications pill */}
-        <View style={{ paddingHorizontal: 16, marginBottom: 12 }}>
-          <View style={{ backgroundColor: "white", borderRadius: 20, padding: 16, flexDirection: "row", alignItems: "center" }}>
+        <View style={{ paddingHorizontal: 16, marginTop: 20 }}>
+          <View
+            style={{
+              backgroundColor: "white",
+              borderRadius: 20,
+              padding: 16,
+              flexDirection: "row",
+              alignItems: "center",
+            }}
+          >
             <Text style={{ fontSize: 22, marginRight: 10 }}>🛎️</Text>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: Fonts.rounded, fontWeight: "bold", fontSize: 18 }}>Notifications are {notifOn ? "on" : notifOn === false ? "off" : "unknown"}</Text>
-              <Text style={{ fontFamily: Fonts.rounded, color: "#6B7280", marginTop: 4 }}>{notifOn ? "You'll be notified" : "You won't be notified"} when they follow or unfollow someone.</Text>
+              <Text
+                style={{
+                  fontFamily: Fonts.rounded,
+                  fontWeight: "bold",
+                  fontSize: 18,
+                }}
+              >
+                Notifications are{" "}
+                {notifOn ? "on" : notifOn === false ? "off" : "unknown"}
+              </Text>
+              <Text
+                style={{
+                  fontFamily: Fonts.rounded,
+                  color: "#6B7280",
+                  marginTop: 4,
+                }}
+              >
+                {notifOn ? "You'll be notified" : "You won't be notified"} when
+                they follow or unfollow someone.
+              </Text>
             </View>
           </View>
         </View>
 
         {/* CTA */}
-        <View style={{ paddingHorizontal: 16, marginBottom: 24 }}>
+        <View style={{ paddingHorizontal: 16, marginTop: 16 }}>
           <TouchableOpacity
             onPress={() => router.push({ pathname: "/(track)" })}
-            style={{ backgroundColor: "black", borderRadius: 18, paddingVertical: 18, alignItems: "center" }}
+            style={{
+              backgroundColor: "black",
+              borderRadius: 18,
+              paddingVertical: 18,
+              alignItems: "center",
+            }}
             activeOpacity={0.9}
           >
-            <Text style={{ color: "white", fontFamily: Fonts.rounded, fontWeight: "700", fontSize: 18 }}>Track someone  <Text>＋</Text></Text>
+            <Text
+              style={{
+                color: "white",
+                fontFamily: Fonts.rounded,
+                fontWeight: "700",
+                fontSize: 18,
+              }}
+            >
+              Track someone <Text>＋</Text>
+            </Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
       {/* Settings bottom sheet */}
-      <BottomSheet ref={sheetRef} index={-1} snapPoints={["65%"]} enablePanDownToClose handleIndicatorStyle={{ backgroundColor: "#D1D5DB" }} backgroundStyle={{ backgroundColor: "#FFF", borderTopLeftRadius: 24, borderTopRightRadius: 24 }}>
+      <BottomSheet
+        ref={sheetRef}
+        index={-1}
+        snapPoints={["65%"]}
+        enablePanDownToClose
+        handleIndicatorStyle={{ backgroundColor: "#D1D5DB" }}
+        backgroundStyle={{
+          backgroundColor: "#FFF",
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
+        }}
+      >
         <BottomSheetView style={{ paddingHorizontal: 16, paddingTop: 8 }}>
           {/* <View style={{ alignItems: "center", marginBottom: 8 }}>
             <View style={{ width: 40, height: 4, backgroundColor: "#E5E7EB", borderRadius: 2 }} />
           </View> */}
-          <Text style={{ fontFamily: Fonts.rounded, fontWeight: "800", fontSize: 14, color: "#6B7280", marginBottom: 10 }}>ABOUT</Text>
-          <View style={{ backgroundColor: "#F3F4F6", borderRadius: 16, paddingVertical: 6, marginBottom: 16 }}>
-            <TouchableOpacity onPress={() => Linking.openURL("mailto:support@example.com")} style={{ paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center" }}>
-              <Ionicons name="chatbubble-ellipses-outline" size={20} color="#6B7280" />
-              <Text style={{ marginLeft: 12, fontFamily: Fonts.rounded }}>Talk to us 👋</Text>
+          <Text
+            style={{
+              fontFamily: Fonts.rounded,
+              fontWeight: "800",
+              fontSize: 14,
+              color: "#6B7280",
+              marginBottom: 10,
+            }}
+          >
+            ABOUT
+          </Text>
+          <View
+            style={{
+              backgroundColor: "#F3F4F6",
+              borderRadius: 16,
+              paddingVertical: 6,
+              marginBottom: 16,
+            }}
+          >
+            <TouchableOpacity
+              onPress={() => Linking.openURL("mailto:support@example.com")}
+              style={{
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                flexDirection: "row",
+                alignItems: "center",
+              }}
+            >
+              <Ionicons
+                name="chatbubble-ellipses-outline"
+                size={20}
+                color="#6B7280"
+              />
+              <Text style={{ marginLeft: 12, fontFamily: Fonts.rounded }}>
+                Talk to us 👋
+              </Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => Linking.openURL("itms-apps://itunes.apple.com") } style={{ paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center" }}>
+            <TouchableOpacity
+              onPress={() => Linking.openURL("itms-apps://itunes.apple.com")}
+              style={{
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                flexDirection: "row",
+                alignItems: "center",
+              }}
+            >
               <Ionicons name="star-outline" size={20} color="#6B7280" />
-              <Text style={{ marginLeft: 12, fontFamily: Fonts.rounded }}>Leave a review — help us a lot 🙏</Text>
+              <Text style={{ marginLeft: 12, fontFamily: Fonts.rounded }}>
+                Leave a review — help us a lot 🙏
+              </Text>
             </TouchableOpacity>
-            <TouchableOpacity style={{ paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center" }}>
+            <TouchableOpacity
+              style={{
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                flexDirection: "row",
+                alignItems: "center",
+              }}
+            >
               <Ionicons name="help-circle-outline" size={20} color="#6B7280" />
-              <Text style={{ marginLeft: 12, fontFamily: Fonts.rounded }}>FAQ</Text>
+              <Text style={{ marginLeft: 12, fontFamily: Fonts.rounded }}>
+                FAQ
+              </Text>
             </TouchableOpacity>
           </View>
 
-          <Text style={{ fontFamily: Fonts.rounded, fontWeight: "800", fontSize: 14, color: "#6B7280", marginBottom: 10 }}>LEGAL STUFF</Text>
-          <View style={{ backgroundColor: "#F3F4F6", borderRadius: 16, paddingVertical: 6, marginBottom: 16 }}>
-            <TouchableOpacity onPress={() => Linking.openURL("https://example.com/privacy")} style={{ paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center" }}>
+          <Text
+            style={{
+              fontFamily: Fonts.rounded,
+              fontWeight: "800",
+              fontSize: 14,
+              color: "#6B7280",
+              marginBottom: 10,
+            }}
+          >
+            LEGAL STUFF
+          </Text>
+          <View
+            style={{
+              backgroundColor: "#F3F4F6",
+              borderRadius: 16,
+              paddingVertical: 6,
+              marginBottom: 16,
+            }}
+          >
+            <TouchableOpacity
+              onPress={() => Linking.openURL("https://example.com/privacy")}
+              style={{
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                flexDirection: "row",
+                alignItems: "center",
+              }}
+            >
               <Ionicons name="lock-closed-outline" size={20} color="#6B7280" />
-              <Text style={{ marginLeft: 12, fontFamily: Fonts.rounded }}>Privacy policy</Text>
+              <Text style={{ marginLeft: 12, fontFamily: Fonts.rounded }}>
+                Privacy policy
+              </Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => Linking.openURL("https://example.com/terms")} style={{ paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center" }}>
-              <Ionicons name="document-text-outline" size={20} color="#6B7280" />
-              <Text style={{ marginLeft: 12, fontFamily: Fonts.rounded }}>Terms and conditions</Text>
+            <TouchableOpacity
+              onPress={() => Linking.openURL("https://example.com/terms")}
+              style={{
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                flexDirection: "row",
+                alignItems: "center",
+              }}
+            >
+              <Ionicons
+                name="document-text-outline"
+                size={20}
+                color="#6B7280"
+              />
+              <Text style={{ marginLeft: 12, fontFamily: Fonts.rounded }}>
+                Terms and conditions
+              </Text>
             </TouchableOpacity>
           </View>
 
           {/* Language selector (visual only) */}
           <View style={{ alignItems: "center", marginVertical: 8 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: "#F3F4F6", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                backgroundColor: "#F3F4F6",
+                borderRadius: 12,
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+              }}
+            >
               <Text style={{ fontSize: 18, marginRight: 8 }}>🇺🇸</Text>
-              <Text style={{ fontFamily: Fonts.rounded, marginRight: 6 }}>English</Text>
+              <Text style={{ fontFamily: Fonts.rounded, marginRight: 6 }}>
+                English
+              </Text>
               <Ionicons name="chevron-down" size={18} color="#6B7280" />
             </View>
           </View>
 
           <View style={{ alignItems: "center", marginTop: 24 }}>
-            <TouchableOpacity style={{ flexDirection: "row", alignItems: "center" }}>
+            <TouchableOpacity
+              style={{ flexDirection: "row", alignItems: "center" }}
+            >
               <Ionicons name="copy-outline" size={18} color="#6B7280" />
-              <Text style={{ marginLeft: 8, fontFamily: Fonts.rounded }}>Copy your ID</Text>
+              <Text style={{ marginLeft: 8, fontFamily: Fonts.rounded }}>
+                Copy your ID
+              </Text>
             </TouchableOpacity>
-            <Text style={{ marginTop: 16, fontFamily: Fonts.rounded, color: "#6B7280" }}>Made with ❤️ in Paris 🥖 & LA 🌴</Text>
-            <Text style={{ marginTop: 6, fontFamily: Fonts.rounded, color: "#9CA3AF" }}>Katch - 1.0.106</Text>
+            <Text
+              style={{
+                marginTop: 16,
+                fontFamily: Fonts.rounded,
+                color: "#6B7280",
+              }}
+            >
+              Made with ❤️ in NYC 🏙️
+            </Text>
+            <Text
+              style={{
+                marginTop: 6,
+                fontFamily: Fonts.rounded,
+                color: "#9CA3AF",
+              }}
+            >
+              iSpy - 1.3.1
+            </Text>
           </View>
         </BottomSheetView>
       </BottomSheet>
