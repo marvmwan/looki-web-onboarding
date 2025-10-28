@@ -9,10 +9,17 @@ export default {
     icon: "./assets/images/icon.png",
     scheme: "ispy",
     userInterfaceStyle: "automatic",
+    runtimeVersion: "1.0.0",
     newArchEnabled: true,
+    splash: {
+      image: "./assets/images/splash.png",
+      resizeMode: "cover",
+      backgroundColor: "#ffffff",
+    },
     ios: {
       supportsTablet: false,
       bundleIdentifier: "com.boringbuildscompany.ispy",
+      buildNumber: isDevelopment ? "1.0.0" : "5",
       infoPlist: {
         UIBackgroundModes: [
           "fetch",
@@ -39,33 +46,6 @@ export default {
     },
     plugins: [
       "expo-router",
-      // [
-      //   "expo-font",
-      //   {
-      //     fonts: [
-      //       "./assets/fonts/SF-Pro-Rounded-Black.otf",
-      //       "./assets/fonts/SF-Pro-Rounded-Bold.otf",
-      //       "./assets/fonts/SF-Pro-Rounded-Heavy.otf",
-      //       "./assets/fonts/SF-Pro-Rounded-Light.otf",
-      //       "./assets/fonts/SF-Pro-Rounded-Medium.otf",
-      //       "./assets/fonts/SF-Pro-Rounded-Regular.otf",
-      //       "./assets/fonts/SF-Pro-Rounded-Semibold.otf",
-      //       "./assets/fonts/SF-Pro-Rounded-Regular.otf",
-      //     ],
-      //   },
-      // ],
-      [
-        "expo-splash-screen",
-        {
-          image: "./assets/images/splash-icon.png",
-          imageWidth: 200,
-          resizeMode: "contain",
-          backgroundColor: "#ffffff",
-          dark: {
-            backgroundColor: "#000000",
-          },
-        },
-      ],
       "expo-notifications",
       "@bacons/apple-targets",
       [
@@ -104,8 +84,8 @@ export default {
         },
       },
       apiUrl: isDevelopment
-        ? "http://192.168.1.186:8000/ispy"
-        : "https://useskiniq.com/api/ispy",
+        ? "http://192.168.1.36:8000/ispy"
+        : "https://useskiniq.com/ispy",
     },
     owner: "boringbuildscompany",
   },

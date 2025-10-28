@@ -1,4 +1,5 @@
 import { getSubscribed, subscribe, TrackedUser, unsubscribe } from "@/api/ig";
+import { registerForPushNotificationsAsync } from "@/api/notifications";
 import { Fonts } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
 import { Ionicons } from "@expo/vector-icons";
@@ -28,9 +29,10 @@ export default function Index() {
   const [tracked, setTracked] = useState<TrackedUser[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const goToTrack = (username: string) => {
-    router.push({ pathname: "/(track)/loading", params: { username } });
+    router.push({ pathname: "/track/loading", params: { username } });
   };
 
+  console.log("onboardingComplete", onboardingComplete);
   const toggleNotifications = async (username: string, isOn: boolean) => {
     try {
       if (isOn) {
@@ -96,9 +98,26 @@ export default function Index() {
     }
   }, [onboardingComplete, isAuthenticated, signInGuest]);
 
+  useEffect(() => {
+    (async () => {
+      try {
+        const perm = await Notifications.getPermissionsAsync();
+        if (perm.status === "granted") {
+          registerForPushNotificationsAsync().catch((err) => {
+            console.error("Failed to register for push notifications:", err);
+          });
+        }
+      } catch {
+        // ignore errors
+      }
+    })();
+  }, []);
+
+  console.log("WE AT THE INDEX");
+
   // Keep existing gating
   if (bootstrapping) return null;
-  if (!onboardingComplete) return <Redirect href="/(onboarding)" />;
+  if (!onboardingComplete) return <Redirect href="/onboarding" />;
 
   // Show Home UI either way while guest sign-in happens
   return (
@@ -177,6 +196,7 @@ export default function Index() {
                     opacity: 0.9,
                     textAlign: "center",
                     fontFamily: Fonts.rounded,
+                    fontWeight: "700",
                   }}
                 >
                   Start tracking someone by tapping the button below
@@ -316,9 +336,9 @@ export default function Index() {
         </View>
 
         {/* CTA */}
-        <View style={{ paddingHorizontal: 16, marginTop: 16 }}>
+        <View style={{ paddingHorizontal: 16, marginVertical: 16 }}>
           <TouchableOpacity
-            onPress={() => router.push({ pathname: "/(track)" })}
+            onPress={() => router.push({ pathname: "/track" })}
             style={{
               backgroundColor: "black",
               borderRadius: 18,
@@ -377,7 +397,7 @@ export default function Index() {
             }}
           >
             <TouchableOpacity
-              onPress={() => Linking.openURL("mailto:support@example.com")}
+              onPress={() => Linking.openURL("mailto:team@boring---builds.com")}
               style={{
                 paddingHorizontal: 16,
                 paddingVertical: 12,
@@ -415,6 +435,7 @@ export default function Index() {
                 flexDirection: "row",
                 alignItems: "center",
               }}
+              onPress={() => Linking.openURL("https://ispy.framer.website")}
             >
               <Ionicons name="help-circle-outline" size={20} color="#6B7280" />
               <Text style={{ marginLeft: 12, fontFamily: Fonts.rounded }}>
@@ -443,7 +464,11 @@ export default function Index() {
             }}
           >
             <TouchableOpacity
-              onPress={() => Linking.openURL("https://example.com/privacy")}
+              onPress={() =>
+                Linking.openURL(
+                  "https://ispy.framer.website/legal/privacy-policy",
+                )
+              }
               style={{
                 paddingHorizontal: 16,
                 paddingVertical: 12,
@@ -457,7 +482,11 @@ export default function Index() {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => Linking.openURL("https://example.com/terms")}
+              onPress={() =>
+                Linking.openURL(
+                  "https://ispy.framer.website/legal/terms-of-service",
+                )
+              }
               style={{
                 paddingHorizontal: 16,
                 paddingVertical: 12,

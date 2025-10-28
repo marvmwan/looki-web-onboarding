@@ -1,21 +1,36 @@
 import type { RecentFollow, UserProfile } from "@/api/ig";
 import { Fonts } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
+import BottomSheet, { BottomSheetView } from "@gorhom/bottom-sheet";
+import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useMemo, useState } from "react";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { usePlacement } from "expo-superwall";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Image,
   Linking,
   ScrollView,
+  StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+
+import {
+  trackDetailViewed,
+  trackPaywallCTAClicked,
+  trackPaywallDismissed,
+  trackPaywallViewed,
+  trackPurchaseRestored,
+  trackPurchaseSuccess,
+  trackScreenViewed,
+} from "@/lib/analytics";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-export default function TrackDetailScreen() {
+export default function GatedTrackDetailScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const {
     username,
     userProfile: userProfileStr,
@@ -25,6 +40,59 @@ export default function TrackDetailScreen() {
     userProfile?: string;
     recentFollows?: string;
   }>();
+
+  const root = navigation.getParent();
+
+  // useEffect(() => {
+  //   const state = root?.getState()
+  //   console.log('Navigator state:', JSON.stringify(state, null, 2))
+
+  //   if (state?.routeNames) {
+  //     console.log('All route names in this navigator:', state.routeNames)
+  //   } else {
+  //     console.log('No routeNames found—might be a leaf navigator.')
+  //   }
+  // }, [navigation])
+
+  const { registerPlacement } = usePlacement({
+    onError: (err) => {
+      console.error("Placement Error:", err);
+      alert("Something went wrong. Please try again.");
+    },
+    onPresent: (info) => {
+      console.log("Paywall Presented:", info);
+      trackPaywallViewed("gated_detail", info.identifier || info.name);
+    },
+    onDismiss: (info, result) => {
+      console.log("Paywall Dismissed:", info, "Result:", result);
+      if (result.type === "purchased") {
+        trackPurchaseSuccess(
+          result.productId || "unknown",
+          undefined,
+          undefined,
+          undefined,
+        );
+        resetAndRouteToCorrectScreen();
+      } else if (result.type === "restored") {
+        trackPurchaseRestored(["unknown"]);
+        resetAndRouteToCorrectScreen();
+      } else {
+        trackPaywallDismissed("gated_detail");
+      }
+    },
+    onSkip: (reason) => {
+      console.log("Paywall Skipped:", reason.type);
+      resetAndRouteToCorrectScreen();
+    },
+  });
+
+  const handleTriggerPlacement = async () => {
+    trackPaywallCTAClicked("gated_detail");
+    await registerPlacement({
+      placement: "campaign_trigger",
+    });
+  };
+
   const userProfile = useMemo<UserProfile | undefined>(() => {
     try {
       return userProfileStr
@@ -52,6 +120,69 @@ export default function TrackDetailScreen() {
     return recentFollows;
   }, [filter, recentFollows]);
 
+  // Track screen view on mount
+  useEffect(() => {
+    trackScreenViewed("Track Detail (Gated)", { username });
+    trackDetailViewed(username, true);
+  }, [username]);
+
+  const resetAndRouteToConnectInstagram = () => {
+    root?.reset({
+      index: 1,
+      routes: [
+        { name: "index" },
+        {
+          name: "track",
+          state: {
+            index: 0,
+            routes: [
+              {
+                name: "connect-instagram",
+                params: {
+                  username,
+                  userProfile: JSON.stringify(userProfile),
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+  };
+
+  const resetAndRouteToDetail = () => {
+    root?.reset({
+      index: 1,
+      routes: [
+        { name: "index" },
+        {
+          name: "track",
+          state: {
+            index: 0,
+            routes: [
+              {
+                name: "detail",
+                params: {
+                  username,
+                  userProfile: JSON.stringify(userProfile),
+                  recentFollows: JSON.stringify(recentFollows),
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+  };
+
+  const resetAndRouteToCorrectScreen = useCallback(() => {
+    if (userProfile?.is_private) {
+      resetAndRouteToConnectInstagram();
+    } else {
+      resetAndRouteToDetail();
+    }
+  }, [userProfile]);
+
   return (
     <LinearGradient
       colors={["#0073E6", "#00CCC5"]}
@@ -60,7 +191,7 @@ export default function TrackDetailScreen() {
       style={{ flex: 1 }}
     >
       <ScrollView
-        // contentContainerStyle={{ height: 100 }}
+        contentContainerStyle={{ height: 100 }}
         // bounces
         // overScrollMode="always"
         // onScrollEndDrag={(e) => { /* snap back */ (e.target as any)?.scrollTo?.({ y: 0, animated: true }); }}
@@ -121,6 +252,29 @@ export default function TrackDetailScreen() {
                   {userProfile?.follower_count ?? "-"} followers ·{" "}
                   {userProfile?.following_count ?? "-"} following
                 </Text>
+                {userProfile?.is_private && (
+                  <View
+                    style={{
+                      backgroundColor: "red",
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                      borderRadius: 12,
+                      marginTop: 4,
+                      alignSelf: "flex-start",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: "white",
+                        fontFamily: Fonts.rounded,
+                        fontSize: 12,
+                        fontWeight: "600",
+                      }}
+                    >
+                      Private Account 🤫
+                    </Text>
+                  </View>
+                )}
               </View>
             </View>
 
@@ -162,154 +316,98 @@ export default function TrackDetailScreen() {
                   (u) => u.gender === "female",
                 );
                 const guys = recentFollows.filter((u) => u.gender === "male");
-                const Card = ({
+                const Bar = ({
                   title,
                   count,
-                  from,
-                  to,
+                  colorFrom,
+                  colorTo,
                   avatars,
-                  tilt,
                 }: {
                   title: string;
                   count: number;
-                  from: string;
-                  to: string;
+                  colorFrom: string;
+                  colorTo: string;
                   avatars: string[];
-                  tilt: "left" | "right";
                 }) => (
-                  <View
-                    style={{
-                      flex: 1,
-                      transform: [
-                        { rotate: tilt === "left" ? "-8deg" : "8deg" },
-                      ],
-                      shadowColor: "#000",
-                      shadowOpacity: 0.15,
-                      shadowRadius: 8,
-                      shadowOffset: { width: 0, height: 4 },
-                    }}
-                  >
-                    <View
+                  <View style={{ marginBottom: 14 }}>
+                    <LinearGradient
+                      colors={[colorFrom, colorTo]}
+                      start={{ x: 0, y: 0.5 }}
+                      end={{ x: 1, y: 0.5 }}
                       style={{
-                        backgroundColor: "white",
-                        borderRadius: 28,
-                        padding: 6,
+                        borderRadius: 22,
+                        padding: 12,
+                        flexDirection: "row",
+                        alignItems: "center",
                       }}
                     >
-                      <LinearGradient
-                        colors={[from, to]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 0, y: 1 }}
+                      {avatars.slice(0, 3).map((a, i) => (
+                        <Image
+                          key={i}
+                          source={{ uri: a }}
+                          blurRadius={14}
+                          style={{
+                            width: 34,
+                            height: 34,
+                            borderRadius: 17,
+                            marginRight: -10,
+                            borderWidth: 2,
+                            borderColor: "white",
+                          }}
+                        />
+                      ))}
+                      <Text
                         style={{
-                          borderRadius: 22,
-                          padding: 16,
-                          height: 180,
-                          justifyContent: "space-between",
+                          color: "white",
+                          fontSize: 22,
+                          fontFamily: Fonts.rounded,
+                          marginLeft: 16,
+                          fontWeight: "bold",
                         }}
                       >
-                        <View>
-                          <Text
-                            style={{
-                              color: "white",
-                              fontSize: 44,
-                              fontWeight: "900",
-                              fontFamily: Fonts.rounded,
-                            }}
-                          >
-                            {count}
-                          </Text>
-                          <Text
-                            style={{
-                              color: "white",
-                              fontSize: 18,
-                              fontFamily: Fonts.rounded,
-                            }}
-                          >
-                            {title}
-                          </Text>
-                        </View>
-                        <View
-                          style={{ flexDirection: "row", alignItems: "center" }}
+                        {count} {title}
+                      </Text>
+                      <View
+                        style={{
+                          marginLeft: "auto",
+                          backgroundColor: "white",
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          borderRadius: 18,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontFamily: Fonts.rounded,
+                            fontWeight: "700",
+                          }}
                         >
-                          {avatars.slice(0, 4).map((a, i) => (
-                            <Image
-                              key={i}
-                              source={{ uri: a }}
-                              style={{
-                                width: 32,
-                                height: 32,
-                                borderRadius: 16,
-                                borderWidth: 2,
-                                borderColor: "white",
-                                marginRight: -14,
-                              }}
-                            />
-                          ))}
-                          {avatars.length > 4 ? (
-                            <View
-                              style={{
-                                marginLeft: 2,
-                                backgroundColor: "white",
-                                borderRadius: 14,
-                                paddingHorizontal: 10,
-                                paddingVertical: 4,
-                              }}
-                            >
-                              <Text
-                                style={{
-                                  fontWeight: "700",
-                                  fontFamily: Fonts.rounded,
-                                }}
-                              >
-                                +{avatars.length - 4}
-                              </Text>
-                            </View>
-                          ) : null}
-                        </View>
-                      </LinearGradient>
-                    </View>
+                          +{Math.max(0, count - 3)}
+                        </Text>
+                      </View>
+                    </LinearGradient>
                   </View>
-                );
-                const girlsAvatars = girls.map(
-                  (g) => g.profile_pic_url ?? "https://i.pravatar.cc/60",
-                );
-                const guysAvatars = guys.map(
-                  (g) => g.profile_pic_url ?? "https://i.pravatar.cc/60",
-                );
-                const others = Math.max(
-                  0,
-                  recentFollows.length - girls.length - guys.length,
                 );
                 return (
                   <>
-                    <View style={{ flexDirection: "row", gap: 12 }}>
-                      <Card
-                        title="girls"
-                        count={girls.length}
-                        from="#FF6BC1"
-                        to="#FFB3A7"
-                        avatars={girlsAvatars}
-                        tilt="left"
-                      />
-                      <Card
-                        title="guys"
-                        count={guys.length}
-                        from="#6AA8FF"
-                        to="#B6E1FF"
-                        avatars={guysAvatars}
-                        tilt="right"
-                      />
-                    </View>
-                    <Text
-                      style={{
-                        textAlign: "center",
-                        marginTop: 8,
-                        opacity: 0.7,
-                        fontFamily: Fonts.rounded,
-                      }}
-                    >
-                      And {others} others
-                    </Text>
+                    <Bar
+                      title="girls"
+                      count={girls.length}
+                      colorFrom="#EC49B2"
+                      colorTo="#A569FF"
+                      avatars={girls.map(
+                        (g) => g.profile_pic_url ?? "https://i.pravatar.cc/60",
+                      )}
+                    />
+                    <Bar
+                      title="guys"
+                      count={guys.length}
+                      colorFrom="#4D7CFE"
+                      colorTo="#9EDCFF"
+                      avatars={guys.map(
+                        (g) => g.profile_pic_url ?? "https://i.pravatar.cc/60",
+                      )}
+                    />
                   </>
                 );
               })()}
@@ -448,8 +546,11 @@ export default function TrackDetailScreen() {
                           borderRadius: 20,
                           marginRight: 12,
                         }}
+                        // blur avatar so user cannot identify
+                        blurRadius={6}
                       />
-                      <View style={{ flex: 1 }}>
+
+                      <View style={{ flex: 1, flexDirection: "column" }}>
                         <View
                           style={{
                             flexDirection: "row",
@@ -457,34 +558,49 @@ export default function TrackDetailScreen() {
                           }}
                         >
                           {u.full_name ? (
+                            <>
+                              <Text
+                                style={{
+                                  fontFamily: Fonts.rounded,
+                                  fontWeight: "bold",
+                                }}
+                              >
+                                {u.full_name}
+                              </Text>
+                              <BlurView
+                                intensity={10}
+                                style={{ ...StyleSheet.absoluteFillObject }}
+                              />
+                            </>
+                          ) : null}
+                        </View>
+                        <View>
+                          <BlurView
+                            intensity={10}
+                            style={{ ...StyleSheet.absoluteFillObject }}
+                          >
                             <Text
                               style={{
                                 fontFamily: Fonts.rounded,
-                                fontWeight: "bold",
+                                color: "#888",
+                                marginTop: 2,
                               }}
                             >
-                              {u.full_name}
+                              <Text
+                                style={{
+                                  fontFamily: Fonts.rounded,
+                                  fontWeight: "700",
+                                  marginRight: 6,
+                                }}
+                              >
+                                @{u.username}
+                              </Text>
                             </Text>
-                          ) : null}
+                          </BlurView>
                         </View>
-                        <Text
-                          style={{
-                            fontFamily: Fonts.rounded,
-                            color: "#888",
-                            marginTop: 2,
-                          }}
-                        >
-                          <Text
-                            style={{
-                              fontFamily: Fonts.rounded,
-                              fontWeight: "700",
-                              marginRight: 6,
-                            }}
-                          >
-                            @{u.username}
-                          </Text>
-                        </Text>
+                        {/* <BlurView intensity={10}  style={{  ...StyleSheet.absoluteFillObject}}/> */}
                       </View>
+
                       <Ionicons name="chevron-forward" size={20} color="#999" />
                     </TouchableOpacity>
                   ))}
@@ -494,6 +610,74 @@ export default function TrackDetailScreen() {
           </View>
         </SafeAreaView>
       </ScrollView>
+      <BottomSheet
+        index={0}
+        snapPoints={["30%"]}
+        enablePanDownToClose={false}
+        handleStyle={{ display: "none" as any }}
+        backgroundStyle={{
+          backgroundColor: "white",
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
+        }}
+      >
+        <BottomSheetView
+          style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 }}
+        >
+          <View style={{ gap: 10, marginTop: 8, marginBottom: 16 }}>
+            <Text
+              style={{
+                fontSize: 18,
+                fontFamily: Fonts.rounded,
+                fontWeight: "600",
+              }}
+            >
+              ✓ Discover the truth in seconds
+            </Text>
+            <Text
+              style={{
+                fontSize: 18,
+                fontFamily: Fonts.rounded,
+                fontWeight: "600",
+              }}
+            >
+              ✓ Cancel anytime, no commitment
+            </Text>
+            <Text
+              style={{
+                fontSize: 18,
+                fontFamily: Fonts.rounded,
+                fontWeight: "600",
+              }}
+            >
+              ✓ Get notified when he follows someone
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={handleTriggerPlacement}
+            style={{
+              marginTop: 16,
+              backgroundColor: "black",
+              paddingVertical: 22,
+              borderRadius: 18,
+              alignItems: "center",
+              marginBottom: 16,
+            }}
+            activeOpacity={0.9}
+          >
+            <Text
+              style={{
+                color: "white",
+                fontFamily: Fonts.rounded,
+                fontWeight: "700",
+                fontSize: 22,
+              }}
+            >
+              Unlock Now 🔒
+            </Text>
+          </TouchableOpacity>
+        </BottomSheetView>
+      </BottomSheet>
     </LinearGradient>
   );
 }

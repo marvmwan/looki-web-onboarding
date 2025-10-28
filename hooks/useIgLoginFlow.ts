@@ -4,6 +4,15 @@ import {
   IgLoginStatusResponse,
   igLoginSubmitCode,
 } from "@/api/ig";
+import {
+  trackInstagramCodeRequired,
+  trackInstagramCodeSubmitted,
+  trackInstagramCredentialsEntered,
+  trackInstagramLoginFailed,
+  trackInstagramLoginPolling,
+  trackInstagramLoginStarted,
+  trackInstagramLoginSuccess,
+} from "@/lib/analytics";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type FlowMode =
@@ -53,18 +62,23 @@ export function useIgLoginFlow() {
   const handleStatus = useCallback(
     (resp: IgLoginStatusResponse) => {
       setStatus(resp.status);
-      if (resp.status === "success") {
+      if (resp.status === "SUCCESS" || resp.status === "success") {
         stopPolling();
+        trackInstagramLoginSuccess("");
         setMode("success");
       } else if (resp.status === "error" || resp.status === "expired") {
         stopPolling();
         setErrorMessage(resp.message ?? "Something went wrong");
+        trackInstagramLoginFailed(resp.message);
         setMode("error");
       } else if (
         resp.status === "AWAITING_CODE" ||
         resp.status === "awaiting_code"
       ) {
         stopPolling();
+        const step = (resp.step as any) ?? "";
+        const method = (resp.method as any) ?? "";
+        trackInstagramCodeRequired(step, method);
         setCodeCtx({
           attemptId: attemptId as string,
           step: (resp.step as any) ?? "",
@@ -111,19 +125,24 @@ export function useIgLoginFlow() {
 
   const startLogin = useCallback(
     async (igUsername: string, igPassword: string) => {
+      trackInstagramLoginStarted();
+      trackInstagramCredentialsEntered(igUsername);
       setErrorMessage("");
       setStatus("pending");
       setMode("polling");
       try {
         const res = await igLoginStart(igUsername, igPassword);
         if (res?.attempt_id) {
+          trackInstagramLoginPolling(res.attempt_id);
           beginPolling(res.attempt_id);
         } else {
           setErrorMessage("Login failed to start");
+          trackInstagramLoginFailed("No attempt ID returned");
           setMode("error");
         }
       } catch (e: any) {
         setErrorMessage(e?.message || "Login failed");
+        trackInstagramLoginFailed(e?.message);
         setMode("error");
       }
     },
@@ -133,12 +152,14 @@ export function useIgLoginFlow() {
   const submitCode = useCallback(
     async (code: string, method?: string) => {
       if (!attemptId) return;
+      trackInstagramCodeSubmitted("", method || "");
       setMode("polling");
       try {
         await igLoginSubmitCode(attemptId, code, method);
         beginPolling(attemptId);
       } catch (e: any) {
         setErrorMessage(e?.message || "Failed to submit code");
+        trackInstagramLoginFailed(e?.message);
         setMode("error");
       }
     },

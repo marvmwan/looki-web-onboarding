@@ -1,6 +1,16 @@
 import { RecentFollow, UserProfile } from "@/api/ig";
+import { registerForPushNotificationsAsync } from "@/api/notifications";
 import { Fonts } from "@/constants/theme";
 import { useTracking } from "@/contexts/TrackingContext";
+import {
+  trackLoadingCompleted,
+  trackLoadingStarted,
+  trackNotificationPermissionDenied,
+  trackNotificationPermissionGranted,
+  trackNotificationPermissionRequested,
+  trackProfileFetched,
+  trackScreenViewed,
+} from "@/lib/analytics";
 import BottomSheet, {
   BottomSheetBackdrop,
   BottomSheetView,
@@ -32,23 +42,24 @@ export default function TrackLoadingScreen() {
   const { fetchUserProfile, fetchRecentFollows } = useTracking();
 
   useEffect(() => {
+    trackScreenViewed("Track Loading", { username });
+    trackLoadingStarted(username);
+  }, [username]);
+
+  useEffect(() => {
     if (userProfile && recentFollows && step >= 2) {
       if (subscriptionStatus.status === "ACTIVE") {
-        // if (userProfile?.is_private) {
-        //   router.replace({ pathname: "/(track)/connect-instagram", params: { username, userProfile: JSON.stringify(userProfile) } });
-        // } else {
         router.replace({
-          pathname: "/(track)/detail",
+          pathname: "/track/detail",
           params: {
             username,
             userProfile: JSON.stringify(userProfile),
             recentFollows: JSON.stringify(recentFollows),
           },
         });
-        // }
       } else {
         router.replace({
-          pathname: "/(track)/gated-detail",
+          pathname: "/track/gated-detail",
           params: {
             username,
             userProfile: JSON.stringify(userProfile),
@@ -69,16 +80,22 @@ export default function TrackLoadingScreen() {
         is_private,
         is_subscribed,
       );
-      console.log("follows", follows);
+      // console.log("follows", follows);
       setRecentFollows(follows);
       setStep(2);
+      trackLoadingCompleted(username, true);
     } catch (err: any) {
       console.log("err", err);
       const code = err?.response?.data?.code || err?.code;
       const message =
-        err?.response?.data?.error || "Failed to fetch recent follows";
+        err?.response?.data?.error || "Failed to get recent follows";
       console.error("Error fetching recent follows", err);
-      if (code === "no_session" || code === "private_account") {
+      trackLoadingCompleted(username, false, code);
+      if (
+        code === "no_session" ||
+        code === "invalid_session" ||
+        code === "private_account"
+      ) {
         Alert.alert(
           "Instagram needed",
           message || "Please connect Instagram to continue.",
@@ -87,8 +104,11 @@ export default function TrackLoadingScreen() {
               text: "OK",
               onPress: () =>
                 router.replace({
-                  pathname: "/(track)/connect-instagram",
-                  params: { username },
+                  pathname: "/track/connect-instagram",
+                  params: {
+                    username,
+                    userProfile: JSON.stringify(userProfile),
+                  },
                 }),
             },
           ],
@@ -108,6 +128,7 @@ export default function TrackLoadingScreen() {
       .then((profile) => {
         setUserProfile(profile);
         setStep(1);
+        trackProfileFetched(username, profile.is_private);
         startSyncingWithInstagram(
           profile.is_private,
           subscriptionStatus.status === "ACTIVE",
@@ -115,6 +136,7 @@ export default function TrackLoadingScreen() {
       })
       .catch((error) => {
         console.error("Error fetching user profile", error);
+        trackLoadingCompleted(username, false, "profile_fetch_failed");
         Alert.alert(
           "Failed to fetch user profile",
           "Please make sure the username is correct and try again.",
@@ -148,12 +170,23 @@ export default function TrackLoadingScreen() {
   }, [router, username]);
 
   const requestNotifications = async () => {
+    trackNotificationPermissionRequested();
     try {
-      await Notifications.requestPermissionsAsync();
+      const result = await Notifications.requestPermissionsAsync();
+      if (result.status === "granted") {
+        trackNotificationPermissionGranted();
+        // Register for push notifications and save token to backend
+        registerForPushNotificationsAsync().catch((err) => {
+          console.error("Failed to register for push notifications:", err);
+        });
+      } else {
+        trackNotificationPermissionDenied();
+      }
       setShowNotifPrompt(false);
       // proceed regardless; if granted, great; if denied, still continue
       startFetchingProfile();
     } catch {
+      trackNotificationPermissionDenied();
       setShowNotifPrompt(false);
       startFetchingProfile();
     }

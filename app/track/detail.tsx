@@ -1,26 +1,24 @@
 import type { RecentFollow, UserProfile } from "@/api/ig";
 import { Fonts } from "@/constants/theme";
+import { trackDetailViewed, trackScreenViewed } from "@/lib/analytics";
 import { Ionicons } from "@expo/vector-icons";
-import BottomSheet, { BottomSheetView } from "@gorhom/bottom-sheet";
-import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { usePlacement } from "expo-superwall";
-import React, { useMemo, useState } from "react";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Image,
   Linking,
   ScrollView,
-  StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-
 import { SafeAreaView } from "react-native-safe-area-context";
 
-export default function GatedTrackDetailScreen() {
+export default function TrackDetailScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
+  const root = navigation.getParent();
   const {
     username,
     userProfile: userProfileStr,
@@ -30,58 +28,6 @@ export default function GatedTrackDetailScreen() {
     userProfile?: string;
     recentFollows?: string;
   }>();
-
-  const { registerPlacement, state: placementState } = usePlacement({
-    onError: (err) => {
-      console.error("Placement Error:", err);
-      alert("Something went wrong. Please try again.");
-    },
-    onPresent: (info) => {
-      console.log("Paywall Presented:", info);
-      // trackEvent("Paywall Presented", { answers });
-    },
-    onDismiss: (info, result) => {
-      console.log("Paywall Dismissed:", info, "Result:", result);
-      if (result.type === "purchased" || result.type === "restored") {
-        // trackEvent("Subscription Purchased", { answers });
-        if (userProfile?.is_private) {
-          router.replace({
-            pathname: "/(track)/connect-instagram",
-            params: { username },
-          });
-        } else {
-          router.replace({
-            pathname: "/(track)/detail",
-            params: {
-              username,
-              userProfile: JSON.stringify(userProfile),
-              recentFollows: JSON.stringify(recentFollows),
-            },
-          });
-        }
-      } else {
-        // trackEvent("Paywall Dismissed", { answers });
-      }
-    },
-    onSkip: (reason) => {
-      console.log("Paywall Skipped:", reason.type);
-      router.replace({
-        pathname: "/(track)/detail",
-        params: {
-          username,
-          userProfile: JSON.stringify(userProfile),
-          recentFollows: JSON.stringify(recentFollows),
-        },
-      });
-    },
-  });
-
-  const handleTriggerPlacement = async () => {
-    await registerPlacement({
-      placement: "campaign_trigger",
-    });
-  };
-
   const userProfile = useMemo<UserProfile | undefined>(() => {
     try {
       return userProfileStr
@@ -109,7 +55,11 @@ export default function GatedTrackDetailScreen() {
     return recentFollows;
   }, [filter, recentFollows]);
 
-  console.log(userProfile);
+  // Track screen view on mount
+  useEffect(() => {
+    trackScreenViewed("Track Detail", { username });
+    trackDetailViewed(username, false);
+  }, [username]);
 
   return (
     <LinearGradient
@@ -119,7 +69,7 @@ export default function GatedTrackDetailScreen() {
       style={{ flex: 1 }}
     >
       <ScrollView
-        contentContainerStyle={{ height: 100 }}
+        // contentContainerStyle={{ height: 100 }}
         // bounces
         // overScrollMode="always"
         // onScrollEndDrag={(e) => { /* snap back */ (e.target as any)?.scrollTo?.({ y: 0, animated: true }); }}
@@ -139,6 +89,14 @@ export default function GatedTrackDetailScreen() {
               style={{ position: "absolute", left: 8, top: 0, padding: 8 }}
             >
               <Ionicons name="arrow-back" size={24} color="white" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() =>
+                root?.reset({ index: 0, routes: [{ name: "index" }] })
+              }
+              style={{ position: "absolute", right: 8, top: 0, padding: 8 }}
+            >
+              <Ionicons name="home-outline" size={24} color="white" />
             </TouchableOpacity>
             <Image
               source={require("@/assets/images/iSpy.png")}
@@ -180,29 +138,6 @@ export default function GatedTrackDetailScreen() {
                   {userProfile?.follower_count ?? "-"} followers ·{" "}
                   {userProfile?.following_count ?? "-"} following
                 </Text>
-                {userProfile?.is_private && (
-                  <View
-                    style={{
-                      backgroundColor: "red",
-                      paddingHorizontal: 8,
-                      paddingVertical: 4,
-                      borderRadius: 12,
-                      marginTop: 4,
-                      alignSelf: "flex-start",
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: "white",
-                        fontFamily: Fonts.rounded,
-                        fontSize: 12,
-                        fontWeight: "600",
-                      }}
-                    >
-                      Private Account 🤫
-                    </Text>
-                  </View>
-                )}
               </View>
             </View>
 
@@ -244,98 +179,154 @@ export default function GatedTrackDetailScreen() {
                   (u) => u.gender === "female",
                 );
                 const guys = recentFollows.filter((u) => u.gender === "male");
-                const Bar = ({
+                const Card = ({
                   title,
                   count,
-                  colorFrom,
-                  colorTo,
+                  from,
+                  to,
                   avatars,
+                  tilt,
                 }: {
                   title: string;
                   count: number;
-                  colorFrom: string;
-                  colorTo: string;
+                  from: string;
+                  to: string;
                   avatars: string[];
+                  tilt: "left" | "right";
                 }) => (
-                  <View style={{ marginBottom: 14 }}>
-                    <LinearGradient
-                      colors={[colorFrom, colorTo]}
-                      start={{ x: 0, y: 0.5 }}
-                      end={{ x: 1, y: 0.5 }}
+                  <View
+                    style={{
+                      flex: 1,
+                      transform: [
+                        { rotate: tilt === "left" ? "-8deg" : "8deg" },
+                      ],
+                      shadowColor: "#000",
+                      shadowOpacity: 0.15,
+                      shadowRadius: 8,
+                      shadowOffset: { width: 0, height: 4 },
+                    }}
+                  >
+                    <View
                       style={{
-                        borderRadius: 22,
-                        padding: 12,
-                        flexDirection: "row",
-                        alignItems: "center",
+                        backgroundColor: "white",
+                        borderRadius: 28,
+                        padding: 6,
                       }}
                     >
-                      {avatars.slice(0, 3).map((a, i) => (
-                        <Image
-                          key={i}
-                          source={{ uri: a }}
-                          blurRadius={14}
-                          style={{
-                            width: 34,
-                            height: 34,
-                            borderRadius: 17,
-                            marginRight: -10,
-                            borderWidth: 2,
-                            borderColor: "white",
-                          }}
-                        />
-                      ))}
-                      <Text
+                      <LinearGradient
+                        colors={[from, to]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 0, y: 1 }}
                         style={{
-                          color: "white",
-                          fontSize: 22,
-                          fontFamily: Fonts.rounded,
-                          marginLeft: 16,
-                          fontWeight: "bold",
+                          borderRadius: 22,
+                          padding: 16,
+                          height: 180,
+                          justifyContent: "space-between",
                         }}
                       >
-                        {count} {title}
-                      </Text>
-                      <View
-                        style={{
-                          marginLeft: "auto",
-                          backgroundColor: "white",
-                          paddingHorizontal: 10,
-                          paddingVertical: 6,
-                          borderRadius: 18,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontFamily: Fonts.rounded,
-                            fontWeight: "700",
-                          }}
+                        <View>
+                          <Text
+                            style={{
+                              color: "white",
+                              fontSize: 44,
+                              fontWeight: "900",
+                              fontFamily: Fonts.rounded,
+                            }}
+                          >
+                            {count}
+                          </Text>
+                          <Text
+                            style={{
+                              color: "white",
+                              fontSize: 18,
+                              fontFamily: Fonts.rounded,
+                            }}
+                          >
+                            {title}
+                          </Text>
+                        </View>
+                        <View
+                          style={{ flexDirection: "row", alignItems: "center" }}
                         >
-                          +{Math.max(0, count - 3)}
-                        </Text>
-                      </View>
-                    </LinearGradient>
+                          {avatars.slice(0, 4).map((a, i) => (
+                            <Image
+                              key={i}
+                              source={{ uri: a }}
+                              style={{
+                                width: 32,
+                                height: 32,
+                                borderRadius: 16,
+                                borderWidth: 2,
+                                borderColor: "white",
+                                marginRight: -14,
+                              }}
+                            />
+                          ))}
+                          {avatars.length > 4 ? (
+                            <View
+                              style={{
+                                marginLeft: 2,
+                                backgroundColor: "white",
+                                borderRadius: 14,
+                                paddingHorizontal: 10,
+                                paddingVertical: 4,
+                              }}
+                            >
+                              <Text
+                                style={{
+                                  fontWeight: "700",
+                                  fontFamily: Fonts.rounded,
+                                }}
+                              >
+                                +{avatars.length - 4}
+                              </Text>
+                            </View>
+                          ) : null}
+                        </View>
+                      </LinearGradient>
+                    </View>
                   </View>
+                );
+                const girlsAvatars = girls.map(
+                  (g) => g.profile_pic_url ?? "https://i.pravatar.cc/60",
+                );
+                const guysAvatars = guys.map(
+                  (g) => g.profile_pic_url ?? "https://i.pravatar.cc/60",
+                );
+                const others = Math.max(
+                  0,
+                  recentFollows.length - girls.length - guys.length,
                 );
                 return (
                   <>
-                    <Bar
-                      title="girls"
-                      count={girls.length}
-                      colorFrom="#EC49B2"
-                      colorTo="#A569FF"
-                      avatars={girls.map(
-                        (g) => g.profile_pic_url ?? "https://i.pravatar.cc/60",
-                      )}
-                    />
-                    <Bar
-                      title="guys"
-                      count={guys.length}
-                      colorFrom="#4D7CFE"
-                      colorTo="#9EDCFF"
-                      avatars={guys.map(
-                        (g) => g.profile_pic_url ?? "https://i.pravatar.cc/60",
-                      )}
-                    />
+                    <View style={{ flexDirection: "row", gap: 12 }}>
+                      <Card
+                        title="girls"
+                        count={girls.length}
+                        from="#FF6BC1"
+                        to="#FFB3A7"
+                        avatars={girlsAvatars}
+                        tilt="left"
+                      />
+                      <Card
+                        title="guys"
+                        count={guys.length}
+                        from="#6AA8FF"
+                        to="#B6E1FF"
+                        avatars={guysAvatars}
+                        tilt="right"
+                      />
+                    </View>
+                    <Text
+                      style={{
+                        textAlign: "center",
+                        marginTop: 8,
+                        opacity: 0.7,
+                        fontFamily: Fonts.rounded,
+                      }}
+                    >
+                      And {others} others
+                    </Text>
                   </>
                 );
               })()}
@@ -474,11 +465,8 @@ export default function GatedTrackDetailScreen() {
                           borderRadius: 20,
                           marginRight: 12,
                         }}
-                        // blur avatar so user cannot identify
-                        blurRadius={6}
                       />
-
-                      <View style={{ flex: 1, flexDirection: "column" }}>
+                      <View style={{ flex: 1 }}>
                         <View
                           style={{
                             flexDirection: "row",
@@ -486,49 +474,34 @@ export default function GatedTrackDetailScreen() {
                           }}
                         >
                           {u.full_name ? (
-                            <>
-                              <Text
-                                style={{
-                                  fontFamily: Fonts.rounded,
-                                  fontWeight: "bold",
-                                }}
-                              >
-                                {u.full_name}
-                              </Text>
-                              <BlurView
-                                intensity={10}
-                                style={{ ...StyleSheet.absoluteFillObject }}
-                              />
-                            </>
-                          ) : null}
-                        </View>
-                        <View>
-                          <BlurView
-                            intensity={10}
-                            style={{ ...StyleSheet.absoluteFillObject }}
-                          >
                             <Text
                               style={{
                                 fontFamily: Fonts.rounded,
-                                color: "#888",
-                                marginTop: 2,
+                                fontWeight: "bold",
                               }}
                             >
-                              <Text
-                                style={{
-                                  fontFamily: Fonts.rounded,
-                                  fontWeight: "700",
-                                  marginRight: 6,
-                                }}
-                              >
-                                @{u.username}
-                              </Text>
+                              {u.full_name}
                             </Text>
-                          </BlurView>
+                          ) : null}
                         </View>
-                        {/* <BlurView intensity={10}  style={{  ...StyleSheet.absoluteFillObject}}/> */}
+                        <Text
+                          style={{
+                            fontFamily: Fonts.rounded,
+                            color: "#888",
+                            marginTop: 2,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontFamily: Fonts.rounded,
+                              fontWeight: "700",
+                              marginRight: 6,
+                            }}
+                          >
+                            @{u.username}
+                          </Text>
+                        </Text>
                       </View>
-
                       <Ionicons name="chevron-forward" size={20} color="#999" />
                     </TouchableOpacity>
                   ))}
@@ -538,74 +511,6 @@ export default function GatedTrackDetailScreen() {
           </View>
         </SafeAreaView>
       </ScrollView>
-      <BottomSheet
-        index={0}
-        snapPoints={["30%"]}
-        enablePanDownToClose={false}
-        handleStyle={{ display: "none" as any }}
-        backgroundStyle={{
-          backgroundColor: "white",
-          borderTopLeftRadius: 24,
-          borderTopRightRadius: 24,
-        }}
-      >
-        <BottomSheetView
-          style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 }}
-        >
-          <View style={{ gap: 10, marginTop: 8, marginBottom: 16 }}>
-            <Text
-              style={{
-                fontSize: 18,
-                fontFamily: Fonts.rounded,
-                fontWeight: "600",
-              }}
-            >
-              ✓ Discover the truth in seconds
-            </Text>
-            <Text
-              style={{
-                fontSize: 18,
-                fontFamily: Fonts.rounded,
-                fontWeight: "600",
-              }}
-            >
-              ✓ Cancel anytime, no commitment
-            </Text>
-            <Text
-              style={{
-                fontSize: 18,
-                fontFamily: Fonts.rounded,
-                fontWeight: "600",
-              }}
-            >
-              ✓ Get notified when he follows someone
-            </Text>
-          </View>
-          <TouchableOpacity
-            onPress={handleTriggerPlacement}
-            style={{
-              marginTop: 16,
-              backgroundColor: "black",
-              paddingVertical: 22,
-              borderRadius: 18,
-              alignItems: "center",
-              marginBottom: 16,
-            }}
-            activeOpacity={0.9}
-          >
-            <Text
-              style={{
-                color: "white",
-                fontFamily: Fonts.rounded,
-                fontWeight: "700",
-                fontSize: 22,
-              }}
-            >
-              Unlock Now 🔒
-            </Text>
-          </TouchableOpacity>
-        </BottomSheetView>
-      </BottomSheet>
     </LinearGradient>
   );
 }

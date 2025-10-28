@@ -1,14 +1,18 @@
 import { Fonts } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
+import { trackOnboardingCompleted, trackOnboardingStep } from "@/lib/analytics";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import * as StoreReview from "expo-store-review";
+import { useUser } from "expo-superwall";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+
 import {
   Dimensions,
   Image,
   ImageSourcePropType,
+  Linking,
   Text,
   TouchableOpacity,
   View,
@@ -24,6 +28,8 @@ import Carousel, {
   Pagination,
 } from "react-native-reanimated-carousel";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+import NumberOneIcon from "../../assets/svg/number-one-app-icon.svg";
 
 type Slide =
   | { key: string; type: "testimonials" }
@@ -66,7 +72,7 @@ const REVIEWS: Review[] = [
     stars: 5,
   },
   {
-    title: "F*CK KATCH",
+    title: "F*CK iSPY",
     body: "My gf found this app and now she knows about the girls I followed. What's wrong with you? You like breaking relationships??",
     meta: "Chad B. • July 2025",
     stars: 1,
@@ -75,7 +81,7 @@ const REVIEWS: Review[] = [
 
   {
     title: "false alarm but iconic 💍",
-    body: "thought my bff was tryna steal my man after katch showed a sus follow... turns out it was for a proposal surprise 😭",
+    body: "thought my bff was tryna steal my man after iSpy showed a sus follow... turns out it was for a proposal surprise 😭",
     meta: "Chloe L. • Feb 2025",
     stars: 5,
   },
@@ -101,7 +107,7 @@ const REVIEWS: Review[] = [
   },
   {
     title: "girls night my ass",
-    body: 'she told me "no guys, just vibes" then katch hit me w 5 follows at 2am. this app really be showing the truth lol',
+    body: 'she told me "no guys, just vibes" then iSpy hit me w 5 follows at 2am. this app really be showing the truth lol',
     meta: "Tyler P. • June 2025",
     stars: 5,
   },
@@ -163,8 +169,11 @@ function Footer({
   onNext: () => void;
   disabled?: boolean;
 }) {
+  console.log("index", index);
+  console.log("total", total);
+
   return (
-    <View style={{ paddingHorizontal: 24, paddingBottom: 0 }}>
+    <View style={{ paddingHorizontal: 24, paddingBottom: 12 }}>
       <TouchableOpacity
         accessibilityRole="button"
         onPress={onNext}
@@ -188,6 +197,42 @@ function Footer({
           Continue
         </Text>
       </TouchableOpacity>
+      {index === 0 && (
+        <View style={{ marginTop: 16, alignItems: "center" }}>
+          <Text
+            style={{
+              textAlign: "center",
+              fontSize: 12,
+              color: "#fff",
+              opacity: 0.8,
+              fontFamily: Fonts.rounded,
+            }}
+          >
+            By continuing you agree to our{" "}
+            <Text
+              onPress={() =>
+                Linking.openURL(
+                  "https://ispy.framer.website/legal/terms-of-service",
+                )
+              }
+              style={{ textDecorationLine: "underline" }}
+            >
+              Terms of Service
+            </Text>{" "}
+            and{" "}
+            <Text
+              onPress={() =>
+                Linking.openURL(
+                  "https://ispy.framer.website/legal/privacy-policy",
+                )
+              }
+              style={{ textDecorationLine: "underline" }}
+            >
+              Privacy Policy
+            </Text>
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -204,33 +249,49 @@ function Stars({ value }: { value: number }) {
 }
 
 function ReviewCard({ review }: { review: Review }) {
+  const { width } = Dimensions.get("window");
+
   return (
     <View
       style={{
         backgroundColor: "#fff",
         borderRadius: 24,
         padding: 16,
+        paddingBottom: review.badge ? 40 : 16,
         marginBottom: 16,
-        position: "relative",
+        // position: "relative",
       }}
     >
       <View
         style={{
           flexDirection: "row",
           justifyContent: "space-between",
-          alignItems: "center",
+          alignItems: "flex-start",
           marginBottom: 8,
         }}
       >
-        <Text
-          style={{ fontSize: 14, fontWeight: "700", fontFamily: Fonts.rounded }}
-        >
-          {review.title}
-        </Text>
-        <Stars value={review.stars} />
+        <View style={{ flex: 1, marginRight: 6 }}>
+          <Text
+            style={{
+              fontSize: 14,
+              fontWeight: "700",
+              fontFamily: Fonts.rounded,
+            }}
+          >
+            {review.title}
+          </Text>
+        </View>
+        <View>
+          <Stars value={review.stars} />
+        </View>
       </View>
       <Text
-        style={{ opacity: 0.8, marginBottom: 12, fontFamily: Fonts.rounded }}
+        style={{
+          opacity: 0.8,
+          marginBottom: 8,
+          fontFamily: Fonts.rounded,
+          fontSize: 14,
+        }}
       >
         {review.body}
       </Text>
@@ -284,40 +345,52 @@ function NotifyBubble({ text, imageUrl }: { text: string; imageUrl: string }) {
           marginRight: 10,
         }}
       />
-      <Text style={{ flex: 1, fontFamily: Fonts.rounded }}>{text}</Text>
+      <Text style={{ flex: 1, fontFamily: Fonts.rounded, fontWeight: "600" }}>
+        {text}
+      </Text>
     </View>
   );
 }
 
 function NotifySlide() {
+  const { width } = Dimensions.get("window");
+  const imageWidth = Math.min(width * 0.8, 500);
+
   const notifications = useRef([
     {
       text: "Your crush just followed a girl (she's hot) 💀",
-      imageUrl: "https://randomuser.me/api/portraits/women/1.jpg",
+      imageUrl:
+        "https://d3fs2a5kikf3fj.cloudfront.net/assets/profile-pictures/girl-2.jpg",
     },
     {
       text: "Your bf just followed a girl on a 'boys' night 🚩",
-      imageUrl: "https://randomuser.me/api/portraits/men/2.jpg",
+      imageUrl:
+        "https://d3fs2a5kikf3fj.cloudfront.net/assets/profile-pictures/girl-4.png",
     },
     {
       text: 'High school "bestie" just unfollowed you 🖕',
-      imageUrl: "https://randomuser.me/api/portraits/women/3.jpg",
+      imageUrl:
+        "https://d3fs2a5kikf3fj.cloudfront.net/assets/profile-pictures/girl-3.png",
     },
     {
       text: "That girl from work just followed your bf 🤨",
-      imageUrl: "https://randomuser.me/api/portraits/women/4.jpg",
+      imageUrl:
+        "https://d3fs2a5kikf3fj.cloudfront.net/assets/profile-pictures/girl-1.png",
     },
     {
       text: "Your boss just followed Trump 🫢",
-      imageUrl: "https://randomuser.me/api/portraits/men/6.jpg",
+      imageUrl:
+        "https://d3fs2a5kikf3fj.cloudfront.net/assets/profile-pictures/guy-3.jpg",
     },
     {
       text: "Math teacher follows a OF model 🥴",
-      imageUrl: "https://randomuser.me/api/portraits/men/7.jpg",
+      imageUrl:
+        "https://d3fs2a5kikf3fj.cloudfront.net/assets/profile-pictures/old-guy.jpeg",
     },
     {
       text: "Best friend followed your ex 🤨",
-      imageUrl: "https://randomuser.me/api/portraits/men/5.jpg",
+      imageUrl:
+        "https://d3fs2a5kikf3fj.cloudfront.net/assets/profile-pictures/guy-2.jpg",
     },
   ]).current;
 
@@ -351,12 +424,16 @@ function NotifySlide() {
     <View style={{ width: "100%", alignItems: "center" }}>
       <Image
         source={phoneImageNotify}
-        style={{ width: 600, height: 550, resizeMode: "contain" }}
+        style={{
+          width: imageWidth,
+          height: imageWidth * 1.5,
+          resizeMode: "cover",
+        }}
       />
       {/* Overlay simulated lock screen notifications */}
       <View
         pointerEvents="none"
-        style={{ position: "absolute", top: 200, width: 270 }}
+        style={{ position: "absolute", top: 170, width: imageWidth * 0.75 }}
       >
         {items.map((it) => (
           <Animated.View
@@ -369,7 +446,7 @@ function NotifySlide() {
           </Animated.View>
         ))}
       </View>
-      <View style={{ paddingHorizontal: 24, marginTop: -50 }}>
+      <View style={{ paddingHorizontal: 12, marginTop: -50 }}>
         <Text
           style={{
             fontSize: 30,
@@ -409,28 +486,48 @@ function NotifySlide() {
   );
 }
 
-function TestimonialsSlide() {
+function TestimonialsSlide({ maxHeight }: { maxHeight?: number }) {
   const { width } = Dimensions.get("window");
-  const pages = useMemo(() => chunk<Review>(REVIEWS, 3), []);
+  const horizontalPadding = 0;
+  const maxSlideWidth = 520;
+  const estimatedFactor = 0.3; // card height ≈ factor * slideWidth
+  const availableHeight = Math.max(200, maxHeight ?? Number.POSITIVE_INFINITY);
+  // Back-calc a width cap from available height so 3 cards fit without clipping
+  const widthLimitFromHeight = Math.floor(
+    (availableHeight - 12 * 2) / 3 / estimatedFactor,
+  );
+  const slideWidth = Math.min(
+    width - horizontalPadding * 2,
+    maxSlideWidth,
+    widthLimitFromHeight,
+  );
+
+  const cardGap = 0;
+  const cardHeight = Math.max(
+    100,
+    Math.min(170, Math.round(slideWidth * estimatedFactor)),
+  );
+  const slideHeight = cardHeight * 3 + cardGap * 2 + (width >= 390 ? 140 : 40);
+
+  const pages = useMemo(() => chunk<Review>(REVIEWS, width >= 390 ? 3 : 2), []);
   const ref = React.useRef<ICarouselInstance>(null);
   const progress = useSharedValue<number>(0);
 
   const onPressPagination = (index: number) => {
-    ref.current?.scrollTo({
-      /**
-       * Calculate the difference between the current index and the target index
-       * to ensure that the carousel scrolls to the nearest index
-       */
-      count: index - progress.value,
-      animated: true,
-    });
+    ref.current?.scrollTo({ count: index - progress.value, animated: true });
   };
 
   return (
-    <View style={{ paddingHorizontal: 0, width }}>
+    <View
+      style={{
+        paddingHorizontal: horizontalPadding,
+        width: "100%",
+        alignItems: "center",
+      }}
+    >
       <Text
         style={{
-          fontSize: 18,
+          fontSize: slideWidth >= 420 ? 20 : 18,
           textAlign: "center",
           marginTop: 16,
           marginBottom: 16,
@@ -445,16 +542,22 @@ function TestimonialsSlide() {
         ref={ref}
         data={pages}
         width={width}
-        height={470}
+        height={slideHeight}
         onProgressChange={progress}
         loop={false}
         renderItem={({ item }) => (
-          <View style={{ paddingHorizontal: 16 }}>
+          <View style={{ paddingHorizontal: 24, width: width }}>
             {item.map((r, idx) => (
-              <ReviewCard key={idx} review={r} />
+              <View
+                key={idx}
+                style={{ marginBottom: idx < item.length - 1 ? cardGap : 0 }}
+              >
+                <ReviewCard review={r} />
+              </View>
             ))}
           </View>
         )}
+        style={{ alignSelf: "center" }}
       />
       <View style={{ flexDirection: "row", justifyContent: "center" }}>
         <Pagination.Basic
@@ -471,14 +574,14 @@ function TestimonialsSlide() {
       </View>
       <View
         style={{
-          paddingHorizontal: 24,
+          paddingHorizontal: 12,
           alignItems: "center",
           marginVertical: 8,
         }}
       >
         <Text
           style={{
-            fontSize: 24,
+            fontSize: slideWidth >= 420 ? 24 : 20,
             textAlign: "center",
             marginBottom: 16,
             fontFamily: Fonts.rounded,
@@ -492,7 +595,6 @@ function TestimonialsSlide() {
     </View>
   );
 }
-
 function ReviewSlide({ title, subtitle }: { title: string; subtitle: string }) {
   useEffect(() => {
     (async () => {
@@ -515,10 +617,7 @@ function ReviewSlide({ title, subtitle }: { title: string; subtitle: string }) {
       }}
     >
       <View style={{ flex: 1, justifyContent: "center" }}>
-        <Image
-          source={numberOneIcon}
-          style={{ width: 300, height: 100, resizeMode: "contain" }}
-        />
+        <NumberOneIcon width={300} height={100} />
       </View>
 
       <View style={{ flex: 1, justifyContent: "center" }}>
@@ -575,11 +674,20 @@ function ImageSlide({
   subtitle?: string;
   image: ImageSourcePropType;
 }) {
+  const { width } = Dimensions.get("window");
+  const imageWidth = Math.min(width * 0.7, 500);
+  console.log("width", width);
   return (
-    <View style={{ paddingHorizontal: 24, alignItems: "center" }}>
+    <View
+      style={{ paddingHorizontal: 12, alignItems: "center", width: "100%" }}
+    >
       <Image
         source={image}
-        style={{ width: 280 * 1.2, height: 500, resizeMode: "contain" }}
+        style={{
+          width: imageWidth,
+          height: imageWidth * 1.5, // Maintain phone aspect ratio
+          resizeMode: "contain",
+        }}
       />
       <Text
         style={{
@@ -609,8 +717,22 @@ function ImageSlide({
 }
 
 export default function OnboardingScreen() {
-  const { setOnboardingComplete, isAuthenticated, signInGuest } = useAuth();
+  const {
+    setOnboardingComplete,
+    isAuthenticated,
+    signInGuest,
+    onboardingComplete,
+  } = useAuth();
   const router = useRouter();
+
+  const { subscriptionStatus } = useUser();
+  console.log("onboarding");
+  console.log("subscriptionStatus", subscriptionStatus);
+  console.log("onboardingComplete", onboardingComplete);
+  console.log("isAuthenticated", isAuthenticated);
+  console.log("router", router);
+  console.log("pathname", usePathname());
+
   const slides: Slide[] = useMemo(
     () => [
       {
@@ -645,18 +767,30 @@ export default function OnboardingScreen() {
 
   const [index, setIndex] = useState(0);
   const [ctaDisabled, setCtaDisabled] = useState(false);
+  const startTime = useRef(Date.now());
 
   const onNext = async () => {
     if (index < slides.length - 1) {
       setIndex((i) => i + 1);
     } else {
+      const timeSpent = Math.floor((Date.now() - startTime.current) / 1000);
+      await trackOnboardingCompleted(slides.length, timeSpent);
       await setOnboardingComplete(true);
       if (!isAuthenticated) {
         await signInGuest();
       }
-      router.push({ pathname: "/(track)" });
+
+      router.push({ pathname: "/track" });
     }
   };
+
+  // Track step views
+  useEffect(() => {
+    const slide = slides[index];
+    if (slide) {
+      trackOnboardingStep(index + 1, slide.key);
+    }
+  }, [index, slides]);
 
   const current = slides[index];
 
@@ -683,8 +817,18 @@ export default function OnboardingScreen() {
         />
         <View
           style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+          onLayout={(e) => {
+            // reserve space for header (approx 72) and footer (approx 120)
+          }}
         >
-          {current.type === "testimonials" && <TestimonialsSlide />}
+          {current.type === "testimonials" && (
+            <TestimonialsSlide
+              maxHeight={Math.max(
+                0,
+                Dimensions.get("window").height - 180 - 200,
+              )}
+            />
+          )}
           {current.type === "review" && (
             <ReviewSlide title={current.title} subtitle={current.subtitle} />
           )}

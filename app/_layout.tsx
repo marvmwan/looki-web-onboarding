@@ -14,6 +14,7 @@ import "react-native-reanimated";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { TrackingProvider } from "@/contexts/TrackingContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { identifyUser, initAnalytics, trackAppOpened } from "@/lib/analytics";
 
 export const unstable_settings = {
   initialRouteName: "index",
@@ -32,7 +33,25 @@ Notifications.setNotificationHandler({
 
 function RootLayoutNav() {
   const colorScheme = useColorScheme();
-  const { bootstrapping, onboardingComplete, isAuthenticated } = useAuth();
+  const { bootstrapping, onboardingComplete, isAuthenticated, deviceId } =
+    useAuth();
+
+  // Initialize Mixpanel
+  useEffect(() => {
+    initAnalytics().then(() => {
+      trackAppOpened();
+    });
+  }, []);
+
+  // Identify user when authenticated
+  useEffect(() => {
+    if (deviceId) {
+      identifyUser(deviceId, {
+        onboarding_complete: onboardingComplete,
+        is_authenticated: isAuthenticated,
+      });
+    }
+  }, [deviceId, onboardingComplete]);
 
   useEffect(() => {
     const sub1 = Notifications.addNotificationReceivedListener((n) => {
@@ -60,13 +79,15 @@ function RootLayoutNav() {
     <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
-        <Stack.Screen name="(onboarding)" />
-        <Stack.Screen name="(auth)" />
+        <Stack.Screen name="onboarding" />
+
+        <Stack.Screen name="track" />
+        {/* <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="modal"
           options={{ presentation: "modal", headerShown: true, title: "Modal" }}
-        />
+        /> */}
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>

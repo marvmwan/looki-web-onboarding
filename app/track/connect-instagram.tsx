@@ -1,15 +1,17 @@
 import { UserProfile } from "@/api/ig";
 import { Fonts } from "@/constants/theme";
 import { useIgLoginFlow } from "@/hooks/useIgLoginFlow";
+import { getPersistentDeviceId } from "@/services/deviceId";
 import { Ionicons } from "@expo/vector-icons";
 import BottomSheet, { BottomSheetView } from "@gorhom/bottom-sheet";
 import { LinearGradient } from "expo-linear-gradient";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import React, { useEffect, useMemo } from "react";
 import {
   ActivityIndicator,
   Alert,
   Image,
+  Linking,
   Text,
   TextInput,
   TouchableOpacity,
@@ -19,6 +21,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function ConnectInstagramScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
+  const root = navigation.getParent();
   const sheetRef = React.useRef<BottomSheet>(null);
   const [igUsername, setIgUsername] = React.useState("");
   const [igPassword, setIgPassword] = React.useState("");
@@ -26,21 +30,8 @@ export default function ConnectInstagramScreen() {
     string | undefined
   >(undefined);
   const [codeInput, setCodeInput] = React.useState("");
-  const {
-    mode,
-    status,
-    errorMessage,
-    // codeCtx,
-    startLogin,
-    submitCode,
-    reset,
-  } = useIgLoginFlow();
-  const codeCtx = {
-    attemptId: "",
-    step: "",
-    method: "",
-    allowedMethods: ["sms", "email"],
-  };
+  const { mode, status, errorMessage, codeCtx, startLogin, submitCode, reset } =
+    useIgLoginFlow();
 
   useEffect(() => {
     if (
@@ -70,25 +61,34 @@ export default function ConnectInstagramScreen() {
   React.useEffect(() => {
     if (mode === "polling" || mode === "success") {
       requestAnimationFrame(() => sheetRef.current?.close());
-    } else if (
-      mode === "code" ||
-      mode === "error" ||
-      mode === "login" ||
-      mode === "idle"
-    ) {
-      // keep sheet open for interactive states
-      // do nothing; open triggered via Connect button
+    } else if (mode === "code" || mode === "error" || mode === "login") {
+      // Ensure the sheet is visible for interactive states
+      requestAnimationFrame(() => sheetRef.current?.expand());
+    } else if (mode === "idle") {
+      // leave closed on idle
+      requestAnimationFrame(() => sheetRef.current?.close());
     }
   }, [mode]);
 
   // If the flow errors, drop back to initial hero and alert the user
   React.useEffect(() => {
     if (mode === "error") {
-      const msg =
-        errorMessage || "Something went wrong while connecting to Instagram.";
+      const msg = errorMessage.includes("Password")
+        ? "Make sure your password is correct and try again."
+        : "Something went wrong while connecting to Instagram.";
+
       Alert.alert("Instagram login", msg, [
         {
-          text: "OK",
+          text: "Let us know what went wrong :)",
+          onPress: async () => {
+            const deviceId = await getPersistentDeviceId();
+            Linking.openURL(
+              `mailto:team@boring---builds.com?subject=Instagram%20Login%20Issue&body=Error:%20${encodeURIComponent(errorMessage)}&deviceId=${deviceId}`,
+            );
+          },
+        },
+        {
+          text: "Try Again",
           onPress: () => {
             reset();
             requestAnimationFrame(() => sheetRef.current?.close());
@@ -106,7 +106,7 @@ export default function ConnectInstagramScreen() {
   console.log("codeInput", codeInput);
   console.log("igUsername", igUsername);
   console.log("igPassword", igPassword);
-
+  console.log("userProfile", userProfile);
   return (
     <LinearGradient
       colors={["#0073E6", "#00CCC5"]}
@@ -124,6 +124,14 @@ export default function ConnectInstagramScreen() {
             style={{ position: "absolute", left: 8, top: 0, padding: 8 }}
           >
             <Ionicons name="arrow-back" size={24} color="white" />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() =>
+              root?.reset({ index: 0, routes: [{ name: "index" }] })
+            }
+            style={{ position: "absolute", right: 8, top: 0, padding: 8 }}
+          >
+            <Ionicons name="home-outline" size={24} color="white" />
           </TouchableOpacity>
         </View>
 
@@ -394,7 +402,12 @@ export default function ConnectInstagramScreen() {
             >{`Successfully\nConnected!`}</Text>
             <View style={{ width: "100%", marginTop: 24 }}>
               <TouchableOpacity
-                onPress={() => router.back()}
+                onPress={() =>
+                  router.replace({
+                    pathname: "/track/loading",
+                    params: { username },
+                  })
+                }
                 activeOpacity={0.9}
                 style={{
                   backgroundColor: "black",

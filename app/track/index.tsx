@@ -1,22 +1,55 @@
 import { Fonts } from "@/constants/theme";
+import {
+  trackScreenViewed,
+  trackSearchStarted,
+  trackUsernameEntered,
+} from "@/lib/analytics";
+import { STORAGE_KEYS } from "@/storage/keys";
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
-import React, { useState } from "react";
-import { Image, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { usePathname, useRouter } from "expo-router";
+import { useUser } from "expo-superwall";
+import React, { useEffect, useState } from "react";
+import {
+  Alert,
+  Image,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function TrackSearchScreen() {
   const router = useRouter();
   const [username, setUsername] = useState("");
+  const { subscriptionStatus } = useUser();
+  const pathname = usePathname();
+  console.log("pathname track search", pathname);
+  useEffect(() => {
+    trackScreenViewed("Track Search");
+    trackSearchStarted();
+  }, []);
+
+  const clearOnboarding = async () => {
+    try {
+      await AsyncStorage.removeItem(STORAGE_KEYS.onboardingComplete);
+      Alert.alert("Reset", "onboardingComplete removed from storage");
+    } catch (e) {
+      Alert.alert("Error", "Failed to remove onboarding flag");
+    }
+  };
 
   const onContinue = () => {
     if (!username.trim()) return;
+    trackUsernameEntered(username.trim());
     router.push({
-      pathname: "/(track)/loading",
+      pathname: "/track/loading",
       params: { username: username.trim() },
     });
   };
+  console.log("subscriptionStatus", subscriptionStatus);
 
   return (
     <LinearGradient
@@ -30,11 +63,19 @@ export default function TrackSearchScreen() {
           style={{ paddingHorizontal: 16, paddingTop: 8, alignItems: "center" }}
         >
           <TouchableOpacity
-            onPress={() => router.back()}
+            onPress={() => {
+              router.back();
+            }}
             style={{ position: "absolute", left: 8, top: 0, padding: 8 }}
           >
             <Ionicons name="arrow-back" size={24} color="white" />
           </TouchableOpacity>
+          {/* <TouchableOpacity
+            onPress={clearOnboarding}
+            style={{ position: "absolute", right: 8, top: 0, padding: 8 }}
+          >
+            <Ionicons name="refresh-outline" size={22} color="white" />
+          </TouchableOpacity> */}
           <Image
             source={require("@/assets/images/iSpy.png")}
             style={{ width: 100, height: 36, resizeMode: "contain" }}

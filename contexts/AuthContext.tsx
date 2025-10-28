@@ -1,4 +1,5 @@
 import { guestSignIn } from "@/api/auth";
+import { registerForPushNotificationsAsync } from "@/api/notifications";
 import { getPersistentDeviceId } from "@/services/deviceId";
 import {
   clearTokens,
@@ -8,6 +9,7 @@ import {
 } from "@/services/tokenStore";
 import { STORAGE_KEYS } from "@/storage/keys";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Notifications from "expo-notifications";
 import React, {
   createContext,
   useCallback,
@@ -25,6 +27,7 @@ type AuthContextValue = {
   signInGuest: () => Promise<void>;
   signOut: () => Promise<void>;
   setOnboardingComplete: (v: boolean) => Promise<void>;
+  deviceId: string;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -38,6 +41,7 @@ export function AuthProvider({
   const [onboardingComplete, setOnboardingCompleteState] =
     useState<boolean>(false);
   const [bootstrapping, setBootstrapping] = useState<boolean>(true);
+  const [deviceId, setDeviceId] = useState<string>("");
 
   useEffect(() => {
     (async () => {
@@ -45,10 +49,11 @@ export function AuthProvider({
       setTokens(savedTokens);
       const ob = await AsyncStorage.getItem(STORAGE_KEYS.onboardingComplete);
       setOnboardingCompleteState(ob === "true"); // TODO: remove this
+      const deviceId = await getPersistentDeviceId();
+      setDeviceId(deviceId);
       setBootstrapping(false);
     })();
   }, []);
-
   const signInGuest = useCallback(async () => {
     const deviceId = await getPersistentDeviceId();
     console.log("deviceId", deviceId);
@@ -56,6 +61,21 @@ export function AuthProvider({
     const next: Tokens = { access: res.access, refresh: res.refresh };
     await saveTokens(next);
     setTokens(next);
+
+    // After successful auth, register push token if permissions already granted
+    try {
+      const { status } = await Notifications.getPermissionsAsync();
+      if (status === "granted") {
+        registerForPushNotificationsAsync().catch((err) => {
+          console.error(
+            "Failed to register push token after guest sign in:",
+            err,
+          );
+        });
+      }
+    } catch (err) {
+      console.error("Error checking notification permissions:", err);
+    }
   }, []);
 
   const signOut = useCallback(async () => {
@@ -80,6 +100,7 @@ export function AuthProvider({
       signInGuest,
       signOut,
       setOnboardingComplete,
+      deviceId,
     }),
     [
       tokens,
@@ -88,6 +109,7 @@ export function AuthProvider({
       signInGuest,
       signOut,
       setOnboardingComplete,
+      deviceId,
     ],
   );
 
