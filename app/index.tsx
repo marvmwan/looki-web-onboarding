@@ -2,6 +2,7 @@ import { getSubscribed, subscribe, TrackedUser, unsubscribe } from "@/api/ig";
 import { registerForPushNotificationsAsync } from "@/api/notifications";
 import { Fonts } from "@/constants/theme";
 import { useAuth } from "@/contexts/AuthContext";
+import { clearCookieBlob, loadCookieBlob } from "@/device/igCookies";
 import { Ionicons } from "@expo/vector-icons";
 import BottomSheet, { BottomSheetView } from "@gorhom/bottom-sheet";
 import { LinearGradient } from "expo-linear-gradient";
@@ -9,6 +10,7 @@ import * as Notifications from "expo-notifications";
 import { Redirect, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Image,
   Linking,
   RefreshControl,
@@ -28,6 +30,7 @@ export default function Index() {
   const sheetRef = useRef<BottomSheet>(null);
   const [tracked, setTracked] = useState<TrackedUser[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [hasIgSession, setHasIgSession] = useState<boolean>(false);
   const goToTrack = (username: string) => {
     router.push({ pathname: "/track/loading", params: { username } });
   };
@@ -62,6 +65,41 @@ export default function Index() {
       }
     })();
   }, []);
+
+  // check device IG cookies on mount
+  useEffect(() => {
+    (async () => {
+      try {
+        const blob = await loadCookieBlob();
+        setHasIgSession(!!blob && Object.keys(blob).length > 0);
+      } catch {
+        setHasIgSession(false);
+      }
+    })();
+  }, []);
+
+  const clearIgSession = async () => {
+    Alert.alert(
+      "Clear Instagram session?",
+      "This will remove your local Instagram cookies. We will no longer be able to fetch recent followings for private targets until you log in again.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Clear",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await clearCookieBlob();
+              setHasIgSession(false);
+              Alert.alert("Cleared", "Instagram session was removed.");
+            } catch (e) {
+              Alert.alert("Error", "Failed to clear Instagram session.");
+            }
+          },
+        },
+      ],
+    );
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -442,6 +480,79 @@ export default function Index() {
                 FAQ
               </Text>
             </TouchableOpacity>
+          </View>
+
+          {/* Instagram device session */}
+          <Text
+            style={{
+              fontFamily: Fonts.rounded,
+              fontWeight: "800",
+              fontSize: 14,
+              color: "#6B7280",
+              marginBottom: 10,
+            }}
+          >
+            INSTAGRAM DEVICE SESSION
+          </Text>
+          <View
+            style={{
+              backgroundColor: "#F3F4F6",
+              borderRadius: 16,
+              paddingVertical: 10,
+              paddingHorizontal: 12,
+              marginBottom: 16,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center" }}>
+                <Ionicons
+                  name={hasIgSession ? "checkmark-circle" : "alert-circle"}
+                  size={20}
+                  color={hasIgSession ? "#10B981" : "#F59E0B"}
+                />
+                <Text style={{ marginLeft: 8, fontFamily: Fonts.rounded }}>
+                  {hasIgSession ? "Logged in (device)" : "Not logged in"}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={clearIgSession}
+                disabled={!hasIgSession}
+                style={{
+                  backgroundColor: hasIgSession ? "#111827" : "#D1D5DB",
+                  borderRadius: 10,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                }}
+              >
+                <Text
+                  style={{
+                    color: "white",
+                    fontFamily: Fonts.rounded,
+                    fontWeight: "700",
+                  }}
+                >
+                  Clear
+                </Text>
+              </TouchableOpacity>
+            </View>
+            <Text
+              style={{
+                marginTop: 8,
+                fontSize: 12,
+                color: "#6B7280",
+                fontFamily: Fonts.rounded,
+              }}
+            >
+              We store your Instagram session on this device only. Clearing it
+              will stop recent-following checks for private targets until you
+              log in again.
+            </Text>
           </View>
 
           <Text

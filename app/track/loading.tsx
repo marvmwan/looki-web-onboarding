@@ -2,6 +2,7 @@ import { RecentFollow, UserProfile } from "@/api/ig";
 import { registerForPushNotificationsAsync } from "@/api/notifications";
 import { Fonts } from "@/constants/theme";
 import { useTracking } from "@/contexts/TrackingContext";
+import { loadCookieBlob } from "@/device/igCookies";
 import {
   trackLoadingCompleted,
   trackLoadingStarted,
@@ -28,8 +29,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { fetchRecentFollowsByIGUserId } from "../../device/igApi";
 
 export default function TrackLoadingScreen() {
+  // Device IG toggle for local debugging / A/B tests
+  const USE_DEVICE_IG = true;
   const { subscriptionStatus } = useUser();
   const { username } = useLocalSearchParams<{ username: string }>();
   const router = useRouter();
@@ -71,16 +75,44 @@ export default function TrackLoadingScreen() {
   }, [userProfile, step, recentFollows, router, username]);
 
   const startSyncingWithInstagram = async (
-    is_private: boolean,
+    profile: UserProfile,
     is_subscribed: boolean,
   ) => {
     try {
+      if (USE_DEVICE_IG && profile.is_private && is_subscribed) {
+        const cookies = await loadCookieBlob();
+        if (!cookies) {
+          router.replace({
+            pathname: "/track/connect-instagram-webview",
+            params: { username, userProfile: JSON.stringify(profile || {}) },
+          });
+          return;
+        }
+        try {
+          console.log(
+            "WE IN DISSSSSSSS. BIHHHHHH. fetching recent follows with device IG",
+          );
+          const deviceFollows = await fetchRecentFollowsByIGUserId(
+            profile?.ig_user_id,
+          );
+          setRecentFollows(deviceFollows);
+          setStep(2);
+          trackLoadingCompleted(username, true);
+          return;
+        } catch (e) {
+          router.replace({
+            pathname: "/track/connect-instagram-webview",
+            params: { username, userProfile: JSON.stringify(profile || {}) },
+          });
+          return;
+        }
+      }
+
       const follows = await fetchRecentFollows(
         username,
-        is_private,
+        profile.is_private,
         is_subscribed,
       );
-      // console.log("follows", follows);
       setRecentFollows(follows);
       setStep(2);
       trackLoadingCompleted(username, true);
@@ -107,7 +139,7 @@ export default function TrackLoadingScreen() {
                   pathname: "/track/connect-instagram",
                   params: {
                     username,
-                    userProfile: JSON.stringify(userProfile),
+                    userProfile: JSON.stringify(profile),
                   },
                 }),
             },
@@ -130,7 +162,7 @@ export default function TrackLoadingScreen() {
         setStep(1);
         trackProfileFetched(username, profile.is_private);
         startSyncingWithInstagram(
-          profile.is_private,
+          profile,
           subscriptionStatus.status === "ACTIVE",
         );
       })

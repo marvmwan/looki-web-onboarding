@@ -7,6 +7,8 @@ export default function TrackLayout() {
       <Stack.Screen name="loading" />
       <Stack.Screen name="detail" />
       <Stack.Screen name="gated-detail" />
+      <Stack.Screen name="connect-instagram-webview" />
+      <Stack.Screen name="connect-instagram" />
     </Stack>
   );
 }

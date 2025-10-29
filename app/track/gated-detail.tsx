@@ -31,6 +31,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 export default function GatedTrackDetailScreen() {
   const router = useRouter();
   const navigation = useNavigation();
+  // Toggle device IG login similar to loading.tsx
+  const USE_DEVICE_IG = true;
   const {
     username,
     userProfile: userProfileStr,
@@ -150,6 +152,30 @@ export default function GatedTrackDetailScreen() {
     });
   };
 
+  const resetAndRouteToConnectInstagramWebView = () => {
+    root?.reset({
+      index: 1,
+      routes: [
+        { name: "index" },
+        {
+          name: "track",
+          state: {
+            index: 0,
+            routes: [
+              {
+                name: "loading",
+                params: {
+                  username,
+                  // userProfile: JSON.stringify(userProfile),
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+  };
+
   const resetAndRouteToDetail = () => {
     root?.reset({
       index: 1,
@@ -177,7 +203,11 @@ export default function GatedTrackDetailScreen() {
 
   const resetAndRouteToCorrectScreen = useCallback(() => {
     if (userProfile?.is_private) {
-      resetAndRouteToConnectInstagram();
+      if (USE_DEVICE_IG) {
+        resetAndRouteToConnectInstagramWebView();
+      } else {
+        resetAndRouteToConnectInstagram();
+      }
     } else {
       resetAndRouteToDetail();
     }
