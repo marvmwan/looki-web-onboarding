@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { clearCookieBlob, loadCookieBlob } from "@/device/igCookies";
 import { Ionicons } from "@expo/vector-icons";
 import BottomSheet, { BottomSheetView } from "@gorhom/bottom-sheet";
+import * as Sentry from "@sentry/react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Notifications from "expo-notifications";
 import { Redirect, useRouter } from "expo-router";
@@ -47,6 +48,7 @@ export default function Index() {
       const list = await getSubscribed();
       setTracked(list || []);
     } catch (e: any) {
+      Sentry.captureException(e);
       const msg =
         e?.response?.data?.error ||
         e?.message ||
@@ -60,7 +62,8 @@ export default function Index() {
       try {
         const perm = await Notifications.getPermissionsAsync();
         setNotifOn(perm.status === "granted");
-      } catch {
+      } catch (e) {
+        Sentry.captureException(e);
         setNotifOn(null);
       }
     })();
@@ -72,7 +75,8 @@ export default function Index() {
       try {
         const blob = await loadCookieBlob();
         setHasIgSession(!!blob && Object.keys(blob).length > 0);
-      } catch {
+      } catch (e) {
+        Sentry.captureException(e);
         setHasIgSession(false);
       }
     })();
@@ -93,6 +97,7 @@ export default function Index() {
               setHasIgSession(false);
               Alert.alert("Cleared", "Instagram session was removed.");
             } catch (e) {
+              Sentry.captureException(e);
               Alert.alert("Error", "Failed to clear Instagram session.");
             }
           },
@@ -107,7 +112,8 @@ export default function Index() {
       try {
         const list = await getSubscribed();
         if (mounted) setTracked(list || []);
-      } catch {
+      } catch (e) {
+        Sentry.captureException(e);
         if (mounted) setTracked([]);
       }
     })();
@@ -121,7 +127,8 @@ export default function Index() {
       setRefreshing(true);
       const list = await getSubscribed();
       setTracked(list || []);
-    } catch {
+    } catch (e) {
+      Sentry.captureException(e);
       // ignore errors on pull-to-refresh
     } finally {
       setRefreshing(false);
@@ -132,7 +139,9 @@ export default function Index() {
   useEffect(() => {
     if (onboardingComplete && !isAuthenticated && !attemptedRef.current) {
       attemptedRef.current = true;
-      signInGuest().catch(() => {});
+      signInGuest().catch((err) => {
+        Sentry.captureException(err);
+      });
     }
   }, [onboardingComplete, isAuthenticated, signInGuest]);
 
@@ -143,15 +152,15 @@ export default function Index() {
         if (perm.status === "granted") {
           registerForPushNotificationsAsync().catch((err) => {
             console.error("Failed to register for push notifications:", err);
+            Sentry.captureException(err);
           });
         }
-      } catch {
+      } catch (e) {
+        Sentry.captureException(e);
         // ignore errors
       }
     })();
   }, []);
-
-  console.log("WE AT THE INDEX");
 
   // Keep existing gating
   if (bootstrapping) return null;
@@ -483,7 +492,7 @@ export default function Index() {
           </View>
 
           {/* Instagram device session */}
-          <Text
+          {/* <Text
             style={{
               fontFamily: Fonts.rounded,
               fontWeight: "800",
@@ -553,7 +562,7 @@ export default function Index() {
               will stop recent-following checks for private targets until you
               log in again.
             </Text>
-          </View>
+          </View> */}
 
           <Text
             style={{

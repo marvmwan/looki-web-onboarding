@@ -51,6 +51,11 @@ export type UserProfile = {
   following_count?: number;
 };
 
+export type AnalyzedFollowersAndFollowing = {
+  followers: RecentFollow[];
+  following: RecentFollow[];
+};
+
 // IG Login flow
 export async function igLoginStart(
   ig_username: string,
@@ -118,9 +123,21 @@ export async function getRecentFollows(
   username: string,
   is_private: boolean = false,
   is_subscribed: boolean = false,
-): Promise<RecentFollow[]> {
+): Promise<AnalyzedFollowersAndFollowing> {
   const { data } = await instance.get("/recent-follows", {
     params: { username, is_private, is_subscribed },
+  });
+  return data;
+}
+
+// Analyzed followers and following for a user
+export async function getAnalyzedFollowersAndFollowing(
+  followers: RecentFollow[],
+  following: RecentFollow[],
+): Promise<AnalyzedFollowersAndFollowing> {
+  const { data } = await instance.post("/analyze-followers-and-following", {
+    followers,
+    following,
   });
   return data;
 }

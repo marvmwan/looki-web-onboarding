@@ -1,12 +1,13 @@
 import { UserProfile } from "@/api/ig";
 import { Fonts } from "@/constants/theme";
-import { fetchRecentFollowsByIGUserId } from "@/device/igApi";
+import { fetchRecentFollowingsForIGUserId } from "@/device/igApi";
 import { clearCookieBlob, saveCookieBlob } from "@/device/igCookies";
 import { getPersistentDeviceId } from "@/services/deviceId";
 // server flow hook not used in device flow
 import { Ionicons } from "@expo/vector-icons";
 import BottomSheet, { BottomSheetView } from "@gorhom/bottom-sheet";
 import CookieManager from "@react-native-cookies/cookies";
+import * as Sentry from "@sentry/react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -114,18 +115,18 @@ export default function ConnectInstagramWebViewScreen() {
         );
 
         // Try getAll if available (iOS)
-        let cookiesAll = {};
-        if (CookieManager.getAll) {
-          try {
-            cookiesAll = await CookieManager.getAll();
-            console.log(
-              "CookieManager.getAll()",
-              JSON.stringify(cookiesAll, null, 2),
-            );
-          } catch (err) {
-            console.log("CookieManager.getAll error", err);
-          }
-        }
+        // let cookiesAll = {};
+        // if (CookieManager.getAll) {
+        //   try {
+        //     cookiesAll = await CookieManager.getAll();
+        //     console.log(
+        //       "CookieManager.getAll()",
+        //       JSON.stringify(cookiesAll, null, 2),
+        //     );
+        //   } catch (err) {
+        //     console.log("CookieManager.getAll error", err);
+        //   }
+        // }
 
         console.log("--------------------------------");
         console.log("FINAL COOKIE SELECTION:");
@@ -133,7 +134,7 @@ export default function ConnectInstagramWebViewScreen() {
         console.log("Final cookies to save:", JSON.stringify(cookies, null, 2));
         console.log("--------------------------------");
 
-        if (cookies && Object.keys(cookies).length > 1) {
+        if (cookies && Object.keys(cookies).length >= 8 && cookies.sessionid) {
           handledRef.current = true; // lock immediately
           try {
             webRef.current?.stopLoading();
@@ -145,7 +146,7 @@ export default function ConnectInstagramWebViewScreen() {
           try {
             // small human-like delay before making GraphQL request
             await new Promise((r) => setTimeout(r, 3000));
-            const follows = await fetchRecentFollowsByIGUserId(
+            const follows = await fetchRecentFollowingsForIGUserId(
               userProfile?.ig_user_id || "",
             );
 
@@ -156,14 +157,20 @@ export default function ConnectInstagramWebViewScreen() {
             console.log("--------------------------------");
           } catch (e) {
             console.error("error fetching recent follows", e);
-            setError("Session appears expired. Please log in again.");
+            Sentry.captureException(e);
+            setError("Something went wrong. Please log in again.");
           }
         } else {
           console.log("⚠️ No sufficient cookies found from any source");
         }
 
         console.log("--------------------------------");
-      } catch {
+      } catch (e) {
+        Sentry.captureException(e);
+        Sentry.captureMessage(
+          "Something went wrong with IG cookie capture",
+          "fatal",
+        );
         setError("Something went wrong. Please try again.");
       }
     }
@@ -217,6 +224,7 @@ export default function ConnectInstagramWebViewScreen() {
               alignItems: "center",
               justifyContent: "center",
               paddingHorizontal: 24,
+              marginTop: -140,
             }}
           >
             <View style={{ alignItems: "center", marginBottom: 16 }}>
@@ -225,7 +233,7 @@ export default function ConnectInstagramWebViewScreen() {
                 style={{ width: 200, height: 150 }}
               />
             </View>
-            <View style={{ alignItems: "center", marginBottom: 120 }}>
+            <View style={{ alignItems: "center", marginBottom: 24 }}>
               <Text
                 style={{
                   fontSize: 40,
@@ -246,6 +254,125 @@ export default function ConnectInstagramWebViewScreen() {
                   fontSize: 16,
                 }}
               >{`This profile is private.\nConnect an account who follows ${username ? `@${username}` : "it"}.`}</Text>
+            </View>
+            {/* Callout: Tell user to "Save info" and reassure privacy */}
+            <View
+              style={{
+                // position: "absolute",
+                // bottom: 150,
+                width: "100%",
+                alignItems: "center",
+                paddingHorizontal: 18,
+              }}
+            >
+              <View
+                style={{
+                  width: "100%",
+                  backgroundColor: "rgba(255,255,255,0.95)",
+                  borderRadius: 18,
+                  paddingVertical: 12,
+                  paddingHorizontal: 14,
+                  marginBottom: 12,
+                  borderWidth: 1,
+                  borderColor: "#E5E7EB",
+                  shadowColor: "#000",
+                  shadowOpacity: 0.08,
+                  shadowRadius: 10,
+                  shadowOffset: { width: 0, height: 4 },
+                  flexDirection: "row",
+                  alignItems: "center",
+                }}
+              >
+                <View
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
+                    backgroundColor: "#FFF1B2",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginRight: 12,
+                  }}
+                >
+                  <Text style={{ fontSize: 18 }}>💡</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      color: "#111827",
+                      fontFamily: Fonts.rounded,
+                      fontWeight: "600",
+                      fontSize: 14,
+                      marginBottom: 2,
+                    }}
+                  >
+                    Make sure to tap{" "}
+                    <Text style={{ textDecorationLine: "underline" }}>
+                      &quot;Save info&quot;
+                    </Text>{" "}
+                    after logging in below!
+                  </Text>
+                </View>
+              </View>
+            </View>
+            <View
+              style={{
+                // position: "absolute",
+                // bottom: 150,
+                width: "100%",
+                alignItems: "center",
+                paddingHorizontal: 18,
+              }}
+            >
+              <View
+                style={{
+                  width: "100%",
+                  backgroundColor: "rgba(255,255,255,0.95)",
+                  borderRadius: 18,
+                  paddingVertical: 12,
+                  paddingHorizontal: 14,
+                  marginBottom: 12,
+                  borderWidth: 1,
+                  borderColor: "#E5E7EB",
+                  shadowColor: "#000",
+                  shadowOpacity: 0.08,
+                  shadowRadius: 10,
+                  shadowOffset: { width: 0, height: 4 },
+                  flexDirection: "row",
+                  alignItems: "center",
+                }}
+              >
+                <View
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
+                    backgroundColor: "#FFF1B2",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginRight: 12,
+                  }}
+                >
+                  <Text style={{ fontSize: 18 }}>🔐</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      color: "#111827",
+                      fontFamily: Fonts.rounded,
+                      fontWeight: "600",
+                      fontSize: 14,
+                      marginBottom: 2,
+                    }}
+                  >
+                    We{" "}
+                    <Text style={{ textDecorationLine: "underline" }}>
+                      never
+                    </Text>{" "}
+                    see or store your password or any private info.
+                  </Text>
+                </View>
+              </View>
             </View>
 
             <View
@@ -287,7 +414,7 @@ export default function ConnectInstagramWebViewScreen() {
                 style={{
                   backgroundColor: "black",
                   borderRadius: 22,
-                  paddingVertical: 18,
+                  paddingVertical: 24,
                   alignItems: "center",
                 }}
               >

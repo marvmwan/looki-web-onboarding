@@ -1,4 +1,8 @@
-import { RecentFollow, UserProfile } from "@/api/ig";
+import {
+  getAnalyzedFollowersAndFollowing,
+  RecentFollow,
+  UserProfile,
+} from "@/api/ig";
 import { registerForPushNotificationsAsync } from "@/api/notifications";
 import { Fonts } from "@/constants/theme";
 import { useTracking } from "@/contexts/TrackingContext";
@@ -16,6 +20,7 @@ import BottomSheet, {
   BottomSheetBackdrop,
   BottomSheetView,
 } from "@gorhom/bottom-sheet";
+import * as Sentry from "@sentry/react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Notifications from "expo-notifications";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -29,7 +34,10 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { fetchRecentFollowsByIGUserId } from "../../device/igApi";
+import {
+  fetchRecentFollowedByForIGUserId,
+  fetchRecentFollowingsForIGUserId,
+} from "../../device/igApi";
 
 export default function TrackLoadingScreen() {
   // Device IG toggle for local debugging / A/B tests
@@ -40,10 +48,18 @@ export default function TrackLoadingScreen() {
   const [step, setStep] = useState(0);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [recentFollows, setRecentFollows] = useState<RecentFollow[]>([]);
+  const [recentFollowers, setRecentFollowers] = useState<RecentFollow[]>([]);
   const [showNotifPrompt, setShowNotifPrompt] = useState(false);
+  const [showLongLoadingMessage, setShowLongLoadingMessage] = useState(false);
   const sheetRef = useRef<BottomSheet>(null);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const { fetchUserProfile, fetchRecentFollows } = useTracking();
+
+  useEffect(() => {
+    setTimeout(() => {
+      setShowLongLoadingMessage(true);
+    }, 4000);
+  }, [step]);
 
   useEffect(() => {
     trackScreenViewed("Track Loading", { username });
@@ -51,14 +67,18 @@ export default function TrackLoadingScreen() {
   }, [username]);
 
   useEffect(() => {
-    if (userProfile && recentFollows && step >= 2) {
+    if (userProfile && step >= 2 && recentFollowers && recentFollows) {
+      const analyzed = {
+        followers: recentFollowers,
+        following: recentFollows,
+      };
       if (subscriptionStatus.status === "ACTIVE") {
         router.replace({
           pathname: "/track/detail",
           params: {
             username,
             userProfile: JSON.stringify(userProfile),
-            recentFollows: JSON.stringify(recentFollows),
+            analyzed: JSON.stringify(analyzed),
           },
         });
       } else {
@@ -67,12 +87,12 @@ export default function TrackLoadingScreen() {
           params: {
             username,
             userProfile: JSON.stringify(userProfile),
-            recentFollows: JSON.stringify(recentFollows),
+            analyzed: JSON.stringify(analyzed),
           },
         });
       }
     }
-  }, [userProfile, step, recentFollows, router, username]);
+  }, [userProfile, step, recentFollows, recentFollowers, router, username]);
 
   const startSyncingWithInstagram = async (
     profile: UserProfile,
@@ -92,14 +112,28 @@ export default function TrackLoadingScreen() {
           console.log(
             "WE IN DISSSSSSSS. BIHHHHHH. fetching recent follows with device IG",
           );
-          const deviceFollows = await fetchRecentFollowsByIGUserId(
+          const recentFollowings = await fetchRecentFollowingsForIGUserId(
             profile?.ig_user_id,
           );
-          setRecentFollows(deviceFollows);
-          setStep(2);
-          trackLoadingCompleted(username, true);
+          await new Promise((r) => setTimeout(r, 3000)); // small delay to avoid rate limiting
+          const recentFollowedBy = await fetchRecentFollowedByForIGUserId(
+            profile?.ig_user_id,
+          );
+
+          await getAnalyzedFollowersAndFollowing(
+            recentFollowedBy,
+            recentFollowings,
+          ).then((analyzed) => {
+            setRecentFollowers(analyzed.followers);
+            setRecentFollows(analyzed.following);
+            setStep(2);
+            trackLoadingCompleted(username, true);
+          });
+
           return;
         } catch (e) {
+          Sentry.captureException(e);
+          console.error("Error analyzing followers and following", e);
           router.replace({
             pathname: "/track/connect-instagram-webview",
             params: { username, userProfile: JSON.stringify(profile || {}) },
@@ -113,11 +147,14 @@ export default function TrackLoadingScreen() {
         profile.is_private,
         is_subscribed,
       );
-      setRecentFollows(follows);
+      // server now returns analyzed followers/following
+      setRecentFollows(follows.following || []);
+      setRecentFollowers(follows.followers || []);
       setStep(2);
       trackLoadingCompleted(username, true);
     } catch (err: any) {
       console.log("err", err);
+      Sentry.captureException(err);
       const code = err?.response?.data?.code || err?.code;
       const message =
         err?.response?.data?.error || "Failed to get recent follows";
@@ -168,6 +205,7 @@ export default function TrackLoadingScreen() {
       })
       .catch((error) => {
         console.error("Error fetching user profile", error);
+        Sentry.captureException(error);
         trackLoadingCompleted(username, false, "profile_fetch_failed");
         Alert.alert(
           "Failed to fetch user profile",
@@ -190,7 +228,8 @@ export default function TrackLoadingScreen() {
           return; // wait for user action
         }
         startFetchingProfile();
-      } catch {
+      } catch (e) {
+        Sentry.captureException(e);
         startFetchingProfile();
       }
     }, 800);
@@ -210,6 +249,7 @@ export default function TrackLoadingScreen() {
         // Register for push notifications and save token to backend
         registerForPushNotificationsAsync().catch((err) => {
           console.error("Failed to register for push notifications:", err);
+          Sentry.captureException(err);
         });
       } else {
         trackNotificationPermissionDenied();
@@ -217,7 +257,8 @@ export default function TrackLoadingScreen() {
       setShowNotifPrompt(false);
       // proceed regardless; if granted, great; if denied, still continue
       startFetchingProfile();
-    } catch {
+    } catch (e) {
+      Sentry.captureException(e);
       trackNotificationPermissionDenied();
       setShowNotifPrompt(false);
       startFetchingProfile();
@@ -402,12 +443,27 @@ export default function TrackLoadingScreen() {
             )}
           </View>
         </View>
+        {showLongLoadingMessage && (
+          <Text
+            style={{
+              fontFamily: Fonts.rounded,
+              opacity: 1,
+              textAlign: "center",
+              marginTop: 16,
+              fontWeight: "bold",
+              color: "white",
+              fontSize: 18,
+            }}
+          >
+            Almost done...hang tight! 🙏
+          </Text>
+        )}
       </View>
       {showNotifPrompt ? (
         <BottomSheet
           ref={sheetRef}
           index={0}
-          snapPoints={["60%"]}
+          snapPoints={["80%"]}
           enablePanDownToClose
           onClose={() => {
             setShowNotifPrompt(false);

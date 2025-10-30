@@ -15,6 +15,32 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { TrackingProvider } from "@/contexts/TrackingContext";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { identifyUser, initAnalytics, trackAppOpened } from "@/lib/analytics";
+import * as Sentry from "@sentry/react-native";
+
+Sentry.init({
+  dsn: "https://0e6f90cb98494ab5ce09a6d86a6e7ebd@o4507918298120192.ingest.us.sentry.io/4510273531543552",
+
+  // Adds more context data to events (IP address, cookies, user, etc.)
+  // For more information, visit: https://docs.sentry.io/platforms/react-native/data-management/data-collected/
+  sendDefaultPii: true,
+
+  // Enable Logs
+  enableLogs: true,
+
+  // Configure Session Replay
+  replaysSessionSampleRate: 0.1,
+  replaysOnErrorSampleRate: 1,
+  integrations: [
+    Sentry.mobileReplayIntegration({
+      maskAllText: false,
+      maskAllImages: false,
+      maskAllVectors: false,
+    }),
+  ],
+
+  // uncomment the line below to enable Spotlight (https://spotlightjs.com)
+  // spotlight: __DEV__,
+});
 
 export const unstable_settings = {
   initialRouteName: "index",
@@ -80,21 +106,14 @@ function RootLayoutNav() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" />
-
         <Stack.Screen name="track" />
-        {/* <Stack.Screen name="(auth)" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="modal"
-          options={{ presentation: "modal", headerShown: true, title: "Modal" }}
-        /> */}
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>
   );
 }
 
-export default function RootLayout() {
+export default Sentry.wrap(function RootLayout() {
   return (
     <GestureHandlerRootView>
       <SuperwallProvider
@@ -108,4 +127,4 @@ export default function RootLayout() {
       </SuperwallProvider>
     </GestureHandlerRootView>
   );
-}
+});

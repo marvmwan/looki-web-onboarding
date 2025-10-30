@@ -1,4 +1,8 @@
-import type { RecentFollow, UserProfile } from "@/api/ig";
+import type {
+  AnalyzedFollowersAndFollowing,
+  RecentFollow,
+  UserProfile,
+} from "@/api/ig";
 import { Fonts } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import BottomSheet, { BottomSheetView } from "@gorhom/bottom-sheet";
@@ -36,10 +40,13 @@ export default function GatedTrackDetailScreen() {
   const {
     username,
     userProfile: userProfileStr,
-    recentFollows: recentFollowsStr,
+    analyzed: analyzedStr,
+    recentFollows: legacyRecentFollowsStr,
   } = useLocalSearchParams<{
     username: string;
     userProfile?: string;
+    analyzed?: string;
+    // legacy support
     recentFollows?: string;
   }>();
 
@@ -104,23 +111,37 @@ export default function GatedTrackDetailScreen() {
       return undefined;
     }
   }, [userProfileStr]);
-  const recentFollows = useMemo<RecentFollow[]>(() => {
+  const analyzed = useMemo<AnalyzedFollowersAndFollowing>(() => {
     try {
-      return recentFollowsStr
-        ? (JSON.parse(recentFollowsStr as string) as RecentFollow[])
+      if (analyzedStr) {
+        return JSON.parse(
+          analyzedStr as string,
+        ) as AnalyzedFollowersAndFollowing;
+      }
+    } catch {}
+    try {
+      const legacy = legacyRecentFollowsStr
+        ? (JSON.parse(legacyRecentFollowsStr as string) as RecentFollow[])
         : [];
+      return {
+        followers: [],
+        following: legacy,
+      } as AnalyzedFollowersAndFollowing;
     } catch {
-      return [];
+      return { followers: [], following: [] } as AnalyzedFollowersAndFollowing;
     }
-  }, [recentFollowsStr]);
+  }, [analyzedStr, legacyRecentFollowsStr]);
+  const [tab, setTab] = useState<"following" | "followers">("following");
   const [filter, setFilter] = useState<"all" | "girls" | "guys">("all");
+  const currentList =
+    tab === "following" ? analyzed.following : analyzed.followers;
   const filtered = useMemo(() => {
     if (filter === "girls")
-      return recentFollows.filter((u) => u.gender === "female");
+      return currentList.filter((u) => u.gender === "female");
     if (filter === "guys")
-      return recentFollows.filter((u) => u.gender === "male");
-    return recentFollows;
-  }, [filter, recentFollows]);
+      return currentList.filter((u) => u.gender === "male");
+    return currentList;
+  }, [filter, currentList]);
 
   // Track screen view on mount
   useEffect(() => {
@@ -191,7 +212,7 @@ export default function GatedTrackDetailScreen() {
                 params: {
                   username,
                   userProfile: JSON.stringify(userProfile),
-                  recentFollows: JSON.stringify(recentFollows),
+                  analyzed: analyzedStr || JSON.stringify(analyzed),
                 },
               },
             ],
@@ -342,10 +363,12 @@ export default function GatedTrackDetailScreen() {
                 he recently followed
               </Text>
               {(() => {
-                const girls = recentFollows.filter(
+                const girls = analyzed.following.filter(
                   (u) => u.gender === "female",
                 );
-                const guys = recentFollows.filter((u) => u.gender === "male");
+                const guys = analyzed.following.filter(
+                  (u) => u.gender === "male",
+                );
                 const Bar = ({
                   title,
                   count,
@@ -451,20 +474,76 @@ export default function GatedTrackDetailScreen() {
                 padding: 16,
               }}
             >
-              <Text
+              <View
                 style={{
-                  fontFamily: Fonts.rounded,
-                  fontWeight: "bold",
-                  fontSize: 20,
-                  marginBottom: 12,
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  width: "100%",
+                  height: 70,
                 }}
               >
-                Who{" "}
-                {(userProfile?.full_name || `@${username}`)
-                  ?.toString()
-                  .toUpperCase()}{" "}
-                recently followed ({recentFollows.length})
-              </Text>
+                <View style={{ width: "60%" }}>
+                  <Text
+                    style={{
+                      fontFamily: Fonts.rounded,
+                      fontWeight: "600",
+                      fontSize: 14,
+                      marginBottom: 12,
+                    }}
+                  >
+                    Who{" "}
+                    {(userProfile?.full_name || `@${username}`)
+                      ?.toString()
+                      .toUpperCase()}{" "}
+                    {tab === "following"
+                      ? `recently followed (${analyzed.following.length})`
+                      : `recently got followed by (${analyzed.followers.length})`}
+                  </Text>
+                </View>
+
+                {/* Following/Followers toggle */}
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "flex-end",
+                    marginBottom: 10,
+                  }}
+                >
+                  <TouchableOpacity
+                    onPress={() =>
+                      setTab(tab === "following" ? "followers" : "following")
+                    }
+                    style={{
+                      backgroundColor: "#EAEFFF",
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 14,
+                    }}
+                  >
+                    <View
+                      style={{ flexDirection: "row", alignItems: "center" }}
+                    >
+                      <Text
+                        style={{
+                          fontFamily: Fonts.rounded,
+                          fontWeight: "700",
+                          color: "#111827",
+                        }}
+                      >
+                        {tab === "following" ? "Following" : "Followers"}
+                      </Text>
+                      <Ionicons
+                        name="chevron-expand"
+                        size={20}
+                        color="#999"
+                        style={{ marginLeft: 4 }}
+                      />
+                    </View>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
               {/* Filter row */}
               <View
                 style={{

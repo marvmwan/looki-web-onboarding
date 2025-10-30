@@ -1,8 +1,8 @@
 import {
+  AnalyzedFollowersAndFollowing,
   IgLoginStartResponse,
   IgLoginStatusResponse,
   IgSession,
-  RecentFollow,
   TrackedUser,
   UserProfile,
   getRecentFollows,
@@ -15,6 +15,7 @@ import {
   unsubscribe,
 } from "@/api/ig";
 import { useAuth } from "@/contexts/AuthContext";
+import * as Sentry from "@sentry/react-native";
 import React, {
   createContext,
   useCallback,
@@ -55,7 +56,7 @@ type TrackingContextValue = {
     username: string,
     is_private: boolean,
     is_subscribed: boolean,
-  ) => Promise<RecentFollow[]>;
+  ) => Promise<AnalyzedFollowersAndFollowing>;
   fetchUserProfile: (username: string) => Promise<UserProfile>;
 };
 
@@ -85,6 +86,7 @@ export function TrackingProvider({ children }: { children: React.ReactNode }) {
       // You can add a separate endpoint to check IG session if needed
       setIg({ linked: list.length > 0 || false });
     } catch (e) {
+      Sentry.captureException(e as any);
       setIg(null);
       setTracked([]);
     } finally {

@@ -1,4 +1,5 @@
 import { instance } from "@/api/client";
+import * as Sentry from "@sentry/react-native";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
@@ -36,6 +37,7 @@ export const registerForPushNotificationsAsync = async (): Promise<
     return token;
   } catch (error) {
     console.error("Failed to get push token:", error);
+    Sentry.captureException(error as any);
     return;
   }
 };
@@ -51,6 +53,7 @@ export const savePushNotificationToken = async (data: {
       "Failed to save push notification token:",
       error?.response?.data || error?.message,
     );
+    Sentry.captureException(error);
     // Don't throw - we don't want to break the flow if this fails
   }
 };

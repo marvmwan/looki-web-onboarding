@@ -9,6 +9,7 @@ import {
 } from "@/services/tokenStore";
 import { STORAGE_KEYS } from "@/storage/keys";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Sentry from "@sentry/react-native";
 import * as Notifications from "expo-notifications";
 import React, {
   createContext,
@@ -36,7 +37,7 @@ export function AuthProvider({
   children,
 }: {
   children: React.ReactNode;
-}): JSX.Element {
+}): React.ReactElement {
   const [tokens, setTokens] = useState<Tokens | null>(null);
   const [onboardingComplete, setOnboardingCompleteState] =
     useState<boolean>(false);
@@ -75,6 +76,7 @@ export function AuthProvider({
       }
     } catch (err) {
       console.error("Error checking notification permissions:", err);
+      Sentry.captureException(err as any);
     }
   }, []);
 

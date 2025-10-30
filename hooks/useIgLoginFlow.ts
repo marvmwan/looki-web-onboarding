@@ -13,6 +13,7 @@ import {
   trackInstagramLoginStarted,
   trackInstagramLoginSuccess,
 } from "@/lib/analytics";
+import * as Sentry from "@sentry/react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type FlowMode =
@@ -103,7 +104,7 @@ export function useIgLoginFlow() {
         try {
           const resp = await igLoginStatus(id);
           handleStatus(resp);
-        } catch (e) {
+        } catch {
           // ignore transient errors and keep polling
         }
         // timeout after 15 minutes
@@ -143,6 +144,7 @@ export function useIgLoginFlow() {
       } catch (e: any) {
         setErrorMessage(e?.message || "Login failed");
         trackInstagramLoginFailed(e?.message);
+        Sentry.captureException(e);
         setMode("error");
       }
     },
@@ -160,6 +162,7 @@ export function useIgLoginFlow() {
       } catch (e: any) {
         setErrorMessage(e?.message || "Failed to submit code");
         trackInstagramLoginFailed(e?.message);
+        Sentry.captureException(e);
         setMode("error");
       }
     },

@@ -134,7 +134,7 @@ export async function fetchRecentFollowedBy(
   return res.json();
 }
 
-export async function fetchRecentFollowsByIGUserId(
+export async function fetchRecentFollowingsForIGUserId(
   igUserId: string,
 ): Promise<RecentFollow[]> {
   let after: string | null | undefined = null;
@@ -168,6 +168,43 @@ export async function fetchRecentFollowsByIGUserId(
       break;
     }
   }
-  //   console.log("fetchRecentFollowsByIGUserId", { out });
+  //   console.log("fetchRecentFollowingsForIGUserId", { out });
+  return out;
+}
+
+export async function fetchRecentFollowedByForIGUserId(
+  igUserId: string,
+): Promise<RecentFollow[]> {
+  let after: string | null | undefined = null;
+  const out: RecentFollow[] = [];
+
+  for (let i = 0; i < 2; i++) {
+    // fetch up to 2 pages to keep it quick
+    const json = await fetchRecentFollowedBy(igUserId, { first: 24, after });
+    // console.log("fetchRecentFollowings", { json });
+    const node = json?.data?.user?.edge_followed_by;
+    const edges = node?.edges || [];
+    for (const e of edges) {
+      const n = e?.node;
+      if (!n) continue;
+      out.push({
+        username: n.username,
+        full_name: n.full_name,
+        profile_pic_url: n.profile_pic_url,
+        id: String(n.id || n.pk || ""),
+        pk: String(n.id || n.pk || ""),
+        is_private: !!n.is_private,
+        is_verified: !!n.is_verified,
+        gender: null,
+      });
+    }
+    const pageInfo = node?.page_info;
+    if (pageInfo?.has_next_page) {
+      after = pageInfo.end_cursor;
+    } else {
+      break;
+    }
+  }
+  //   console.log("fetchRecentFollowedByForIGUserId", { out });
   return out;
 }

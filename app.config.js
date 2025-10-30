@@ -60,6 +60,14 @@ export default {
         },
       ],
       "expo-secure-store",
+      [
+        "@sentry/react-native/expo",
+        {
+          url: "https://sentry.io/",
+          project: "ispy-frontend",
+          organization: "boring-builds",
+        },
+      ],
     ],
     experiments: {
       typedRoutes: true,
