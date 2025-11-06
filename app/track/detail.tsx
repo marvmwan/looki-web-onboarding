@@ -8,7 +8,7 @@ import { trackDetailViewed, trackScreenViewed } from "@/lib/analytics";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Image,
   Linking,
@@ -18,6 +18,42 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+const INTEREST_EMOJI: Record<string, string> = {
+  Fitness: "💪",
+  Running: "🏃",
+  Cycling: "🚴",
+  Swimming: "🏊",
+  "Yoga & Pilates": "🧘",
+  "Outdoor & Hiking": "🥾",
+  "Sports (General)": "🏅",
+  Fashion: "👗",
+  "Beauty & Skincare": "💄",
+  "Hair & Makeup": "💇",
+  "Food & Cooking": "🍳",
+  Restaurants: "🍽️",
+  "Coffee & Cafes": "☕",
+  Travel: "✈️",
+  Photography: "📷",
+  "Art & Design": "🎨",
+  Music: "🎵",
+  "Movies & TV": "🎬",
+  Gaming: "🎮",
+  Technology: "💻",
+  "Science & Education": "🔬",
+  "Business & Entrepreneurship": "💼",
+  "Finance & Investing": "📈",
+  "Crypto & Web3": "🪙",
+  "Health & Wellness": "🩺",
+  "Mindfulness & Meditation": "🧘‍♂️",
+  "Parenting & Family": "👨‍👩‍👧",
+  "Pets & Animals": "🐾",
+  "Home & Garden": "🏡",
+  "DIY & Crafts": "🧰",
+  Automotive: "🚗",
+  "News & Politics": "🗞️",
+  "Books & Writing": "📚",
+};
 
 export default function TrackDetailScreen() {
   const router = useRouter();
@@ -60,9 +96,14 @@ export default function TrackDetailScreen() {
       return {
         followers: [],
         following: legacy,
+        interests: null,
       } as AnalyzedFollowersAndFollowing;
     } catch {
-      return { followers: [], following: [] } as AnalyzedFollowersAndFollowing;
+      return {
+        followers: [],
+        following: [],
+        interests: null,
+      } as AnalyzedFollowersAndFollowing;
     }
   }, [analyzedStr, legacyRecentFollowsStr]);
   const [tab, setTab] = useState<"following" | "followers">("following");
@@ -162,6 +203,93 @@ export default function TrackDetailScreen() {
                 </Text>
               </View>
             </View>
+
+            {/* Interests Card */}
+            {analyzed?.interests && analyzed.interests.length > 0 ? (
+              <View
+                style={{
+                  marginTop: 16,
+                  backgroundColor: "white",
+                  borderRadius: 24,
+                  padding: 16,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 18,
+                    fontWeight: "800",
+                    fontFamily: Fonts.rounded,
+                    marginBottom: 10,
+                  }}
+                >
+                  Top interests
+                </Text>
+                <View style={{ gap: 10 }}>
+                  {analyzed.interests
+                    .slice()
+                    .sort((a, b) => (b.score || 0) - (a.score || 0))
+                    .slice(0, 8)
+                    .map((it, idx) => {
+                      const pctRaw =
+                        typeof it.score === "number" ? it.score : 0;
+                      const pct = Math.max(
+                        0,
+                        Math.min(
+                          100,
+                          pctRaw > 1 ? pctRaw : Math.round(pctRaw * 100),
+                        ),
+                      );
+                      return (
+                        <View key={`${it.name}-${idx}`}>
+                          <View
+                            style={{
+                              flexDirection: "row",
+                              alignItems: "center",
+                              marginBottom: 6,
+                            }}
+                          >
+                            <Text style={{ fontSize: 18, marginRight: 8 }}>
+                              {INTEREST_EMOJI[it.name] || "✨"}
+                            </Text>
+                            <Text
+                              style={{
+                                fontFamily: Fonts.rounded,
+                                fontWeight: "700",
+                                flex: 1,
+                              }}
+                            >
+                              {it.name}
+                            </Text>
+                            <Text
+                              style={{
+                                fontFamily: Fonts.rounded,
+                                color: "#6B7280",
+                              }}
+                            >
+                              {pct}%
+                            </Text>
+                          </View>
+                          <View
+                            style={{
+                              height: 10,
+                              borderRadius: 6,
+                              backgroundColor: "#E5E7EB",
+                              overflow: "hidden",
+                            }}
+                          >
+                            <LinearGradient
+                              colors={["#0073E6", "#00CCC5"]}
+                              start={{ x: 0, y: 0.5 }}
+                              end={{ x: 1, y: 0.5 }}
+                              style={{ width: `${pct}%`, height: "100%" }}
+                            />
+                          </View>
+                        </View>
+                      );
+                    })}
+                </View>
+              </View>
+            ) : null}
 
             <View
               style={{

@@ -227,13 +227,22 @@ export default function ConnectInstagramWebViewScreen() {
               marginTop: -140,
             }}
           >
-            <View style={{ alignItems: "center", marginBottom: 16 }}>
+            {/* <View style={{ alignItems: "center", marginBottom: 16 }}>
               <Image
                 source={require("@/assets/images/instagram-fun-logo.png")}
                 style={{ width: 200, height: 150 }}
               />
-            </View>
+            </View> */}
             <View style={{ alignItems: "center", marginBottom: 24 }}>
+              {/* <Text
+                style={{
+                  fontSize: 40,
+                  color: "white",
+                  textAlign: "center",
+                  fontFamily: Fonts.rounded,
+                  fontWeight: "900",
+                }}
+              >{`Connect your\nInstagram`}</Text> */}
               <Text
                 style={{
                   fontSize: 40,
@@ -242,7 +251,7 @@ export default function ConnectInstagramWebViewScreen() {
                   fontFamily: Fonts.rounded,
                   fontWeight: "900",
                 }}
-              >{`Connect your\nInstagram`}</Text>
+              >{`Connect your\naccount`}</Text>
               <Text
                 style={{
                   color: "white",

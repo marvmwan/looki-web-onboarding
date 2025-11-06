@@ -10,7 +10,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
 import { usePathname, useRouter } from "expo-router";
 import { useUser } from "expo-superwall";
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Image,
@@ -104,7 +104,8 @@ export default function TrackSearchScreen() {
               marginBottom: 24,
             }}
           >
-            Who do you want to track?
+            {/* Who do you want to track? */}
+            Who do you want to know more about?
           </Text>
 
           <View

@@ -29,8 +29,6 @@ import Carousel, {
 } from "react-native-reanimated-carousel";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import NumberOneIcon from "../../assets/svg/number-one-app-icon.svg";
-
 type Slide =
   | { key: string; type: "testimonials" }
   | { key: string; type: "review"; title: string; subtitle: string }
@@ -45,6 +43,7 @@ type Slide =
 
 const phoneImage = require("@/assets/images/phone-follows-inspect copy.png");
 const phoneImageRecentlyFollowed = require("@/assets/images/phone-recently-followed.png");
+const phoneImageInterests = require("@/assets/images/phone-interests.png");
 const logoImage = require("@/assets/images/iSpy.png");
 const numberOneIcon = require("@/assets/images/number-one-app-icon.png");
 const phoneImageNotify = require("@/assets/images/phone-blank.png");
@@ -72,7 +71,7 @@ const REVIEWS: Review[] = [
     stars: 5,
   },
   {
-    title: "F*CK iSPY",
+    title: "F*CK iSpy",
     body: "My gf found this app and now she knows about the girls I followed. What's wrong with you? You like breaking relationships??",
     meta: "Chad B. • July 2025",
     stars: 1,
@@ -212,7 +211,7 @@ function Footer({
             <Text
               onPress={() =>
                 Linking.openURL(
-                  "https://ispy.framer.website/legal/terms-of-service",
+                  "https://iSpy.framer.website/legal/terms-of-service",
                 )
               }
               style={{ textDecorationLine: "underline" }}
@@ -223,7 +222,7 @@ function Footer({
             <Text
               onPress={() =>
                 Linking.openURL(
-                  "https://ispy.framer.website/legal/privacy-policy",
+                  "https://iSpy.framer.website/legal/privacy-policy",
                 )
               }
               style={{ textDecorationLine: "underline" }}
@@ -469,7 +468,7 @@ function NotifySlide() {
             color: "white",
           }}
         >
-          new follows & unfollows
+          new connections
         </Text>
         <Text
           style={{
@@ -616,11 +615,11 @@ function ReviewSlide({ title, subtitle }: { title: string; subtitle: string }) {
         justifyContent: "space-between",
       }}
     >
-      <View style={{ flex: 1, justifyContent: "center" }}>
+      {/* <View style={{ flex: 1, justifyContent: "center" }}>
         <NumberOneIcon width={300} height={100} />
-      </View>
+      </View> */}
 
-      <View style={{ flex: 1, justifyContent: "center" }}>
+      <View style={{ flex: 0.4, justifyContent: "center" }}>
         <View
           style={{
             backgroundColor: "rgba(255,255,255,0.25)",
@@ -647,8 +646,14 @@ function ReviewSlide({ title, subtitle }: { title: string; subtitle: string }) {
           {subtitle}
         </Text>
       </View>
+      <View style={{ flex: 0.6, justifyContent: "center" }}>
+        <ReviewCard review={REVIEWS[REVIEWS.length - 1]} />
+        <ReviewCard review={REVIEWS[REVIEWS.length - 2]} />
+      </View>
 
-      <View style={{ flex: 1, justifyContent: "flex-end", marginBottom: 24 }}>
+      <View
+        style={{ flex: 0.05, justifyContent: "flex-end", marginBottom: 24 }}
+      >
         <Text
           style={{
             fontSize: 20,
@@ -705,8 +710,10 @@ function ImageSlide({
         <Text
           style={{
             textAlign: "center",
-            opacity: 0.8,
+            opacity: 0.9,
             fontFamily: Fonts.rounded,
+            color: "white",
+            fontSize: 16,
           }}
         >
           {subtitle}
@@ -736,31 +743,46 @@ export default function OnboardingScreen() {
   const slides: Slide[] = useMemo(
     () => [
       {
-        key: "recent",
+        key: "interests",
         type: "image",
-        title: "Instantly view who they recently followed on IG",
-        image: phoneImageRecentlyFollowed,
+        // title: "Instantly view who they recently followed on IG",
+        // title: "Instantly view who they recently followed",
+        title: "Find out your crush's top interests",
+        subtitle: "(See what they're into and if it's a match💘)",
+        image: phoneImageInterests,
       },
-      {
-        key: "reveal",
-        type: "image",
-        title: "Reveal if they followed someone secretly",
-        image: phoneImage,
-      },
-      { key: "notify", type: "notify", image: phoneImageNotify },
-      {
-        key: "track",
-        type: "image",
-        title: "Track as many IG accounts as you want",
-        image: phoneTrack,
-      },
-      {
-        key: "trusted",
-        type: "review",
-        title: "#1 Follow Tracker App",
-        subtitle: "Trusted by over 1 Million People",
-      },
-      { key: "testimonials", type: "testimonials" },
+      // { key: "notify", type: "notify", image: phoneImageNotify },
+      // {
+      //   key: "recent",
+      //   type: "image",
+      //   // title: "Instantly view who they recently followed on IG",
+      //   // title: "Instantly view who they recently followed",
+      //   title: "View recent connection activity",
+      //   image: phoneImageRecentlyFollowed,
+      // },
+      // {
+      //   key: "reveal",
+      //   type: "image",
+      //   // title: "Reveal if they followed someone secretly",
+      //   title: "See when a profile connects with new people",
+      //   image: phoneImage,
+      // },
+
+      // {
+      //   key: "track",
+      //   type: "image",
+      //   // title: "Track as many IG accounts as you want",
+      //   // title: "Track as many accounts as you want",
+      //   title: "Follow changes across the profiles you care about",
+      //   image: phoneTrack,
+      // },
+      // {
+      //   key: "trusted",
+      //   type: "review",
+      //   title: "#1 Follow Tracker App",
+      //   subtitle: "Trusted by over 400k people",
+      // },
+      // { key: "testimonials", type: "testimonials" },
     ],
     [],
   );

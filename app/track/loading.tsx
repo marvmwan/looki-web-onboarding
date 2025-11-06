@@ -1,5 +1,6 @@
 import {
   getAnalyzedFollowersAndFollowing,
+  Interest,
   RecentFollow,
   UserProfile,
 } from "@/api/ig";
@@ -49,6 +50,7 @@ export default function TrackLoadingScreen() {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [recentFollows, setRecentFollows] = useState<RecentFollow[]>([]);
   const [recentFollowers, setRecentFollowers] = useState<RecentFollow[]>([]);
+  const [interests, setInterests] = useState<Interest[] | null>(null);
   const [showNotifPrompt, setShowNotifPrompt] = useState(false);
   const [showLongLoadingMessage, setShowLongLoadingMessage] = useState(false);
   const sheetRef = useRef<BottomSheet>(null);
@@ -71,6 +73,7 @@ export default function TrackLoadingScreen() {
       const analyzed = {
         followers: recentFollowers,
         following: recentFollows,
+        interests: interests,
       };
       if (subscriptionStatus.status === "ACTIVE") {
         router.replace({
@@ -92,7 +95,15 @@ export default function TrackLoadingScreen() {
         });
       }
     }
-  }, [userProfile, step, recentFollows, recentFollowers, router, username]);
+  }, [
+    userProfile,
+    step,
+    recentFollows,
+    recentFollowers,
+    router,
+    username,
+    interests,
+  ]);
 
   const startSyncingWithInstagram = async (
     profile: UserProfile,
@@ -126,6 +137,7 @@ export default function TrackLoadingScreen() {
           ).then((analyzed) => {
             setRecentFollowers(analyzed.followers);
             setRecentFollows(analyzed.following);
+            setInterests(analyzed.interests);
             setStep(2);
             trackLoadingCompleted(username, true);
           });
@@ -150,6 +162,7 @@ export default function TrackLoadingScreen() {
       // server now returns analyzed followers/following
       setRecentFollows(follows.following || []);
       setRecentFollowers(follows.followers || []);
+      setInterests(follows.interests || []);
       setStep(2);
       trackLoadingCompleted(username, true);
     } catch (err: any) {
@@ -404,9 +417,10 @@ export default function TrackLoadingScreen() {
                 opacity: step >= 1 ? 1 : 0.5,
               }}
             >
-              {step >= 1
+              {/* {step >= 1
                 ? "Syncing with Instagram ✅"
-                : "Syncing with Instagram"}
+                : "Syncing with Instagram"} */}
+              {step >= 1 ? "Syncing data ✅" : "Syncing data"}
             </Text>
           </View>
 

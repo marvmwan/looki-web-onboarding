@@ -19,7 +19,7 @@ export default {
     ios: {
       supportsTablet: false,
       bundleIdentifier: "com.boringbuildscompany.ispy",
-      buildNumber: isDevelopment ? "1.0.0" : "5",
+      buildNumber: isDevelopment ? "1.0.0" : "8",
       infoPlist: {
         UIBackgroundModes: [
           "fetch",
@@ -93,7 +93,7 @@ export default {
         },
       },
       apiUrl: isDevelopment
-        ? "http://192.168.1.36:8000/ispy"
+        ? "http://192.168.1.187:8000/ispy"
         : "https://useskiniq.com/ispy",
     },
     owner: "boringbuildscompany",

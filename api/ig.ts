@@ -54,6 +54,12 @@ export type UserProfile = {
 export type AnalyzedFollowersAndFollowing = {
   followers: RecentFollow[];
   following: RecentFollow[];
+  interests: Interest[] | null;
+};
+
+export type Interest = {
+  name: string;
+  score: number;
 };
 
 // IG Login flow
