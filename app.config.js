@@ -1,9 +1,13 @@
-const isDevelopment = process.env.APP_VARIANT === "development";
+const variant =
+  process.env.APP_VARIANT || process.env.EXPO_PUBLIC_APP_VARIANT || "";
+const isDevelopment = variant === "development";
+const envApiUrl = process.env.EXPO_PUBLIC_API_URL;
 
 export default {
   expo: {
     name: "iSpy",
     slug: "ispy",
+    platforms: ["web"],
     version: "1.0.0",
     orientation: "portrait",
     icon: "./assets/images/icon.png",
@@ -43,6 +47,7 @@ export default {
     web: {
       output: "static",
       favicon: "./assets/images/favicon.png",
+      bundler: "metro"
     },
     plugins: [
       "expo-router",
@@ -92,9 +97,11 @@ export default {
           },
         },
       },
-      apiUrl: isDevelopment
-        ? "http://192.168.1.187:8000/ispy"
-        : "https://useskiniq.com/ispy",
+      apiUrl:
+        envApiUrl ||
+        (isDevelopment
+          ? "http://192.168.1.37:8000/ispy"
+          : "https://useskiniq.com/ispy"),
     },
     owner: "boringbuildscompany",
   },

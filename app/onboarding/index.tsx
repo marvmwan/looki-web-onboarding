@@ -5,7 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { usePathname, useRouter } from "expo-router";
 import * as StoreReview from "expo-store-review";
-import { useUser } from "expo-superwall";
+// import { useUser } from "expo-superwall";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -189,7 +189,7 @@ function Footer({
           style={{
             color: "#fff",
             fontSize: 18,
-            fontFamily: Fonts.rounded,
+            // fontFamily: Fonts.rounded,
             fontWeight: "bold",
           }}
         >
@@ -204,7 +204,7 @@ function Footer({
               fontSize: 12,
               color: "#fff",
               opacity: 0.8,
-              fontFamily: Fonts.rounded,
+              // fontFamily: Fonts.rounded,
             }}
           >
             By continuing you agree to our{" "}
@@ -274,7 +274,7 @@ function ReviewCard({ review }: { review: Review }) {
             style={{
               fontSize: 14,
               fontWeight: "700",
-              fontFamily: Fonts.rounded,
+              // fontFamily: Fonts.rounded,
             }}
           >
             {review.title}
@@ -288,13 +288,16 @@ function ReviewCard({ review }: { review: Review }) {
         style={{
           opacity: 0.8,
           marginBottom: 8,
-          fontFamily: Fonts.rounded,
+          // fontFamily: Fonts.rounded,
           fontSize: 14,
         }}
       >
         {review.body}
       </Text>
-      <Text style={{ opacity: 0.6, fontFamily: Fonts.rounded, fontSize: 12 }}>
+      <Text style={{ 
+        opacity: 0.6, 
+        // fontFamily: Fonts.rounded, 
+        fontSize: 12 }}>
         {review.meta}
       </Text>
       {review.badge ? (
@@ -344,7 +347,9 @@ function NotifyBubble({ text, imageUrl }: { text: string; imageUrl: string }) {
           marginRight: 10,
         }}
       />
-      <Text style={{ flex: 1, fontFamily: Fonts.rounded, fontWeight: "600" }}>
+      <Text style={{ flex: 1, 
+        // fontFamily: Fonts.rounded, 
+        fontWeight: "600", fontSize: 12 }}>
         {text}
       </Text>
     </View>
@@ -425,14 +430,14 @@ function NotifySlide() {
         source={phoneImageNotify}
         style={{
           width: imageWidth,
-          height: imageWidth * 1.5,
+          height: imageWidth * 1.2,
           resizeMode: "cover",
         }}
       />
       {/* Overlay simulated lock screen notifications */}
       <View
         pointerEvents="none"
-        style={{ position: "absolute", top: 170, width: imageWidth * 0.75 }}
+        style={{ position: "absolute", top: 131, width: imageWidth  }}
       >
         {items.map((it) => (
           <Animated.View
@@ -448,10 +453,10 @@ function NotifySlide() {
       <View style={{ paddingHorizontal: 12, marginTop: -50 }}>
         <Text
           style={{
-            fontSize: 30,
+            fontSize: 24,
             textAlign: "center",
             marginBottom: 6,
-            fontFamily: Fonts.rounded,
+            // fontFamily: Fonts.rounded,
             fontWeight: "bold",
             color: "white",
           }}
@@ -460,21 +465,21 @@ function NotifySlide() {
         </Text>
         <Text
           style={{
-            fontSize: 30,
+            fontSize: 24,
             textAlign: "center",
             marginBottom: 6,
-            fontFamily: Fonts.rounded,
+            // fontFamily: Fonts.rounded,
             fontWeight: "bold",
             color: "white",
           }}
         >
-          new connections
+          new follows & unfollows
         </Text>
         <Text
           style={{
             textAlign: "center",
             opacity: 0.9,
-            fontFamily: Fonts.rounded,
+            // fontFamily: Fonts.rounded,
             color: "white",
           }}
         >
@@ -506,9 +511,9 @@ function TestimonialsSlide({ maxHeight }: { maxHeight?: number }) {
     100,
     Math.min(170, Math.round(slideWidth * estimatedFactor)),
   );
-  const slideHeight = cardHeight * 3 + cardGap * 2 + (width >= 390 ? 140 : 40);
+  const slideHeight = cardHeight * 3 + cardGap * 2 + (60);
 
-  const pages = useMemo(() => chunk<Review>(REVIEWS, width >= 390 ? 3 : 2), []);
+  const pages = useMemo(() => chunk<Review>(REVIEWS,  2), []);
   const ref = React.useRef<ICarouselInstance>(null);
   const progress = useSharedValue<number>(0);
 
@@ -526,11 +531,11 @@ function TestimonialsSlide({ maxHeight }: { maxHeight?: number }) {
     >
       <Text
         style={{
-          fontSize: slideWidth >= 420 ? 20 : 18,
+          fontSize: 18,
           textAlign: "center",
           marginTop: 16,
           marginBottom: 16,
-          fontFamily: Fonts.rounded,
+          // fontFamily: Fonts.rounded,
           fontWeight: "bold",
           color: "white",
         }}
@@ -580,10 +585,10 @@ function TestimonialsSlide({ maxHeight }: { maxHeight?: number }) {
       >
         <Text
           style={{
-            fontSize: slideWidth >= 420 ? 24 : 20,
+            fontSize: 18,
             textAlign: "center",
             marginBottom: 16,
-            fontFamily: Fonts.rounded,
+            // fontFamily: Fonts.rounded,
             fontWeight: "bold",
             color: "white",
           }}
@@ -638,7 +643,7 @@ function ReviewSlide({ title, subtitle }: { title: string; subtitle: string }) {
           style={{
             fontSize: 28,
             textAlign: "center",
-            fontFamily: Fonts.rounded,
+            // fontFamily: Fonts.rounded,
             fontWeight: "bold",
             color: "white",
           }}
@@ -659,7 +664,7 @@ function ReviewSlide({ title, subtitle }: { title: string; subtitle: string }) {
             fontSize: 20,
             fontWeight: "bold",
             textAlign: "center",
-            fontFamily: Fonts.rounded,
+            // fontFamily: Fonts.rounded,
             color: "white",
           }}
         >
@@ -696,10 +701,10 @@ function ImageSlide({
       />
       <Text
         style={{
-          fontSize: 30,
+          fontSize: 24,
           textAlign: "center",
           marginBottom: 12,
-          fontFamily: Fonts.rounded,
+          // fontFamily: Fonts.rounded,
           fontWeight: "bold",
           color: "white",
         }}
@@ -711,7 +716,7 @@ function ImageSlide({
           style={{
             textAlign: "center",
             opacity: 0.9,
-            fontFamily: Fonts.rounded,
+            // fontFamily: Fonts.rounded,
             color: "white",
             fontSize: 16,
           }}
@@ -732,9 +737,9 @@ export default function OnboardingScreen() {
   } = useAuth();
   const router = useRouter();
 
-  const { subscriptionStatus } = useUser();
+  // const { subscriptionStatus } = useUser();
   console.log("onboarding");
-  console.log("subscriptionStatus", subscriptionStatus);
+  // console.log("subscriptionStatus", subscriptionStatus);
   console.log("onboardingComplete", onboardingComplete);
   console.log("isAuthenticated", isAuthenticated);
   console.log("router", router);
@@ -742,47 +747,48 @@ export default function OnboardingScreen() {
 
   const slides: Slide[] = useMemo(
     () => [
-      {
-        key: "interests",
-        type: "image",
-        // title: "Instantly view who they recently followed on IG",
-        // title: "Instantly view who they recently followed",
-        title: "Find out your crush's top interests",
-        subtitle: "(See what they're into and if it's a match💘)",
-        image: phoneImageInterests,
-      },
-      // { key: "notify", type: "notify", image: phoneImageNotify },
       // {
-      //   key: "recent",
+      //   key: "interests",
       //   type: "image",
-      //   // title: "Instantly view who they recently followed on IG",
+      //   title: "Instantly view who they recently followed on IG",
       //   // title: "Instantly view who they recently followed",
-      //   title: "View recent connection activity",
-      //   image: phoneImageRecentlyFollowed,
+      //   // title: "Find out your crush's top interests",
+      //   // subtitle: "(See what they're into and if it's a match💘)",
+      //   // image: phoneImageInterests,
+      //   image: phone,
       // },
-      // {
-      //   key: "reveal",
-      //   type: "image",
-      //   // title: "Reveal if they followed someone secretly",
-      //   title: "See when a profile connects with new people",
-      //   image: phoneImage,
-      // },
+      { key: "notify", type: "notify", image: phoneImageNotify },
+      {
+        key: "recent",
+        type: "image",
+        title: "Instantly view who they recently followed on IG",
+        // title: "Instantly view who they recently followed",
+        // title: "View recent connection activity",
+        image: phoneImageRecentlyFollowed,
+      },
+      {
+        key: "reveal",
+        type: "image",
+        title: "Reveal if they followed someone secretly",
+        // title: "See when a profile connects with new people",
+        image: phoneImage,
+      },
 
-      // {
-      //   key: "track",
-      //   type: "image",
-      //   // title: "Track as many IG accounts as you want",
-      //   // title: "Track as many accounts as you want",
-      //   title: "Follow changes across the profiles you care about",
-      //   image: phoneTrack,
-      // },
+      {
+        key: "track",
+        type: "image",
+        title: "Track as many IG accounts as you want",
+        // title: "Track as many accounts as you want",
+        // title: "Follow changes across the profiles you care about",
+        image: phoneTrack,
+      },
       // {
       //   key: "trusted",
       //   type: "review",
       //   title: "#1 Follow Tracker App",
       //   subtitle: "Trusted by over 400k people",
       // },
-      // { key: "testimonials", type: "testimonials" },
+      { key: "testimonials", type: "testimonials" },
     ],
     [],
   );
@@ -792,13 +798,17 @@ export default function OnboardingScreen() {
   const startTime = useRef(Date.now());
 
   const onNext = async () => {
+    console.log("On next", index);
     if (index < slides.length - 1) {
       setIndex((i) => i + 1);
+      console.log("On next", index);
     } else {
       const timeSpent = Math.floor((Date.now() - startTime.current) / 1000);
       await trackOnboardingCompleted(slides.length, timeSpent);
       await setOnboardingComplete(true);
+      console.log("Onboarding complete, isAuthenticated", isAuthenticated);
       if (!isAuthenticated) {
+        console.log("signing in guest");
         await signInGuest();
       }
 

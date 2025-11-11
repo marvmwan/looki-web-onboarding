@@ -9,7 +9,6 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LinearGradient } from "expo-linear-gradient";
 import { usePathname, useRouter } from "expo-router";
-import { useUser } from "expo-superwall";
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -24,7 +23,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 export default function TrackSearchScreen() {
   const router = useRouter();
   const [username, setUsername] = useState("");
-  const { subscriptionStatus } = useUser();
   const pathname = usePathname();
   console.log("pathname track search", pathname);
   useEffect(() => {
@@ -49,7 +47,7 @@ export default function TrackSearchScreen() {
       params: { username: username.trim() },
     });
   };
-  console.log("subscriptionStatus", subscriptionStatus);
+
 
   return (
     <LinearGradient

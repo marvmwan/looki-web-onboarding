@@ -1,6 +1,7 @@
 import { UserProfile } from "@/api/ig";
 import { Fonts } from "@/constants/theme";
 import { useIgLoginFlow } from "@/hooks/useIgLoginFlow";
+import { proxyMediaUrl } from "@/lib/proxy";
 import { getPersistentDeviceId } from "@/services/deviceId";
 import { Ionicons } from "@expo/vector-icons";
 import BottomSheet, { BottomSheetView } from "@gorhom/bottom-sheet";
@@ -373,7 +374,7 @@ export default function ConnectInstagramScreen() {
                 }}
               >
                 <Image
-                  source={{ uri: userProfile?.profile_pic_url }}
+                  source={{ uri: proxyMediaUrl(userProfile?.profile_pic_url) }}
                   style={{ width: 54, height: 54 }}
                 />
               </View>

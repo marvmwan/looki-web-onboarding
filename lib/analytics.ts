@@ -1,8 +1,22 @@
+import Constants from "expo-constants";
 import { Mixpanel } from "mixpanel-react-native";
+import { Platform } from "react-native";
 
 const MIXPANEL_TOKEN = "3ea8157cb0152cac5e0019caf8f92833";
 
 let mixpanel: Mixpanel | null = null;
+
+const APP_VARIANT =
+  (process.env as any)?.EXPO_PUBLIC_APP_VARIANT ||
+  (process.env as any)?.APP_VARIANT ||
+  (Constants.expoConfig as any)?.extra?.appVariant ||
+  "production";
+
+const SUPER_PROPS = {
+  app_platform: Platform.OS, // 'web' on web, 'ios'/'android' on native
+  app_client: "web",
+  app_variant: APP_VARIANT,
+};
 
 export async function initAnalytics() {
   if (mixpanel) return mixpanel;
@@ -10,6 +24,10 @@ export async function initAnalytics() {
   try {
     mixpanel = new Mixpanel(MIXPANEL_TOKEN, true);
     await mixpanel.init();
+    await mixpanel.registerSuperProperties(SUPER_PROPS);
+    try {
+      await mixpanel.getPeople().set(SUPER_PROPS);
+    } catch {}
     console.log("Mixpanel initialized");
     return mixpanel;
   } catch (e) {
@@ -71,7 +89,7 @@ export async function track(
   if (!mp) return;
 
   try {
-    await mp.track(eventName, properties);
+    await mp.track(eventName, { ...SUPER_PROPS, ...(properties || {}) });
     console.log(`📊 Tracked: ${eventName}`, properties);
   } catch (e) {
     console.error("Mixpanel track error:", e);

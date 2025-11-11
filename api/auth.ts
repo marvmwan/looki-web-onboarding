@@ -9,6 +9,7 @@ export type GuestSignInResponse = {
 export async function guestSignIn(
   deviceId: string,
 ): Promise<GuestSignInResponse> {
+  console.log("guestSignIn", deviceId);
   const { data } = await instance.post("/auth/guest", { device_id: deviceId });
   return data as GuestSignInResponse;
 }

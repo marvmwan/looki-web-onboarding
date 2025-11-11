@@ -1,13 +1,11 @@
 import {
-  getAnalyzedFollowersAndFollowing,
   Interest,
   RecentFollow,
-  UserProfile,
+  UserProfile
 } from "@/api/ig";
 import { registerForPushNotificationsAsync } from "@/api/notifications";
 import { Fonts } from "@/constants/theme";
 import { useTracking } from "@/contexts/TrackingContext";
-import { loadCookieBlob } from "@/device/igCookies";
 import {
   trackLoadingCompleted,
   trackLoadingStarted,
@@ -25,8 +23,9 @@ import * as Sentry from "@sentry/react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Notifications from "expo-notifications";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useUser } from "expo-superwall";
-import React, { useEffect, useRef, useState } from "react";
+// import { useUser } from "expo-superwall";
+import { proxyMediaUrl } from "@/lib/proxy";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -35,15 +34,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import {
-  fetchRecentFollowedByForIGUserId,
-  fetchRecentFollowingsForIGUserId,
-} from "../../device/igApi";
 
 export default function TrackLoadingScreen() {
   // Device IG toggle for local debugging / A/B tests
   const USE_DEVICE_IG = true;
-  const { subscriptionStatus } = useUser();
+  // const { subscriptionStatus } = useUser();
   const { username } = useLocalSearchParams<{ username: string }>();
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -75,16 +70,16 @@ export default function TrackLoadingScreen() {
         following: recentFollows,
         interests: interests,
       };
-      if (subscriptionStatus.status === "ACTIVE") {
-        router.replace({
-          pathname: "/track/detail",
-          params: {
-            username,
-            userProfile: JSON.stringify(userProfile),
-            analyzed: JSON.stringify(analyzed),
-          },
-        });
-      } else {
+      // if (subscriptionStatus.status === "ACTIVE") {
+      //   router.replace({
+      //     pathname: "/track/detail",
+      //     params: {
+      //       username,
+      //       userProfile: JSON.stringify(userProfile),
+      //       analyzed: JSON.stringify(analyzed),
+      //     },
+      //   });
+      // } else {
         router.replace({
           pathname: "/track/gated-detail",
           params: {
@@ -93,7 +88,7 @@ export default function TrackLoadingScreen() {
             analyzed: JSON.stringify(analyzed),
           },
         });
-      }
+      // }
     }
   }, [
     userProfile,
@@ -110,49 +105,49 @@ export default function TrackLoadingScreen() {
     is_subscribed: boolean,
   ) => {
     try {
-      if (USE_DEVICE_IG && profile.is_private && is_subscribed) {
-        const cookies = await loadCookieBlob();
-        if (!cookies) {
-          router.replace({
-            pathname: "/track/connect-instagram-webview",
-            params: { username, userProfile: JSON.stringify(profile || {}) },
-          });
-          return;
-        }
-        try {
-          console.log(
-            "WE IN DISSSSSSSS. BIHHHHHH. fetching recent follows with device IG",
-          );
-          const recentFollowings = await fetchRecentFollowingsForIGUserId(
-            profile?.ig_user_id,
-          );
-          await new Promise((r) => setTimeout(r, 3000)); // small delay to avoid rate limiting
-          const recentFollowedBy = await fetchRecentFollowedByForIGUserId(
-            profile?.ig_user_id,
-          );
+      // if (USE_DEVICE_IG && profile.is_private && is_subscribed) {
+      //   const cookies = await loadCookieBlob();
+      //   if (!cookies) {
+      //     router.replace({
+      //       pathname: "/track/connect-instagram-webview",
+      //       params: { username, userProfile: JSON.stringify(profile || {}) },
+      //     });
+      //     return;
+      //   }
+      //   try {
+      //     console.log(
+      //       "WE IN DISSSSSSSS. BIHHHHHH. fetching recent follows with device IG",
+      //     );
+      //     const recentFollowings = await fetchRecentFollowingsForIGUserId(
+      //       profile?.ig_user_id,
+      //     );
+      //     await new Promise((r) => setTimeout(r, 3000)); // small delay to avoid rate limiting
+      //     const recentFollowedBy = await fetchRecentFollowedByForIGUserId(
+      //       profile?.ig_user_id,
+      //     );
 
-          await getAnalyzedFollowersAndFollowing(
-            recentFollowedBy,
-            recentFollowings,
-          ).then((analyzed) => {
-            setRecentFollowers(analyzed.followers);
-            setRecentFollows(analyzed.following);
-            setInterests(analyzed.interests);
-            setStep(2);
-            trackLoadingCompleted(username, true);
-          });
+      //     await getAnalyzedFollowersAndFollowing(
+      //       recentFollowedBy,
+      //       recentFollowings,
+      //     ).then((analyzed) => {
+      //       setRecentFollowers(analyzed.followers);
+      //       setRecentFollows(analyzed.following);
+      //       setInterests(analyzed.interests);
+      //       setStep(2);
+      //       trackLoadingCompleted(username, true);
+      //     });
 
-          return;
-        } catch (e) {
-          Sentry.captureException(e);
-          console.error("Error analyzing followers and following", e);
-          router.replace({
-            pathname: "/track/connect-instagram-webview",
-            params: { username, userProfile: JSON.stringify(profile || {}) },
-          });
-          return;
-        }
-      }
+      //     return;
+      //   } catch (e) {
+      //     Sentry.captureException(e);
+      //     console.error("Error analyzing followers and following", e);
+      //     router.replace({
+      //       pathname: "/track/connect-instagram-webview",
+      //       params: { username, userProfile: JSON.stringify(profile || {}) },
+      //     });
+      //     return;
+      //   }
+      // }
 
       const follows = await fetchRecentFollows(
         username,
@@ -213,7 +208,7 @@ export default function TrackLoadingScreen() {
         trackProfileFetched(username, profile.is_private);
         startSyncingWithInstagram(
           profile,
-          subscriptionStatus.status === "ACTIVE",
+          false, //subscriptionStatus.status === "ACTIVE",
         );
       })
       .catch((error) => {
@@ -318,7 +313,7 @@ export default function TrackLoadingScreen() {
         >
           {userProfile?.profile_pic_url ? (
             <Image
-              source={{ uri: userProfile?.profile_pic_url }}
+              source={{ uri: proxyMediaUrl(userProfile?.profile_pic_url) }}
               style={{
                 width: 48,
                 height: 48,

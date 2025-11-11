@@ -6,7 +6,7 @@ import {
 import * as Notifications from "expo-notifications";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { SuperwallProvider } from "expo-superwall";
+// import { SuperwallProvider } from "expo-superwall";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
@@ -116,15 +116,11 @@ function RootLayoutNav() {
 export default Sentry.wrap(function RootLayout() {
   return (
     <GestureHandlerRootView>
-      <SuperwallProvider
-        apiKeys={{ ios: "pk_IOeSmRPXYFuz-LYVjLXdQ" /* android: API_KEY */ }}
-      >
         <AuthProvider>
           <TrackingProvider>
             <RootLayoutNav />
           </TrackingProvider>
         </AuthProvider>
-      </SuperwallProvider>
     </GestureHandlerRootView>
   );
 });

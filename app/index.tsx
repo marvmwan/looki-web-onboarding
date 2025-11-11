@@ -126,6 +126,7 @@ export default function Index() {
   useEffect(() => {
     if (onboardingComplete && !isAuthenticated && !attemptedRef.current) {
       attemptedRef.current = true;
+      console.log("signing in guest");
       signInGuest().catch((err) => {
         Sentry.captureException(err);
       });

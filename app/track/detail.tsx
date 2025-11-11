@@ -5,6 +5,7 @@ import type {
 } from "@/api/ig";
 import { Fonts } from "@/constants/theme";
 import { trackDetailViewed, trackScreenViewed } from "@/lib/analytics";
+import { proxyMediaUrl } from "@/lib/proxy";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
@@ -181,7 +182,8 @@ export default function TrackDetailScreen() {
               <Image
                 source={{
                   uri:
-                    userProfile?.profile_pic_url ?? "https://i.pravatar.cc/80",
+                    proxyMediaUrl(userProfile?.profile_pic_url) ??
+                    "https://i.pravatar.cc/80",
                 }}
                 style={{
                   width: 48,
@@ -440,10 +442,14 @@ export default function TrackDetailScreen() {
                   </View>
                 );
                 const girlsAvatars = girls.map(
-                  (g) => g.profile_pic_url ?? "https://i.pravatar.cc/60",
+                  (g) =>
+                    proxyMediaUrl(g.profile_pic_url) ??
+                    "https://i.pravatar.cc/60",
                 );
                 const guysAvatars = guys.map(
-                  (g) => g.profile_pic_url ?? "https://i.pravatar.cc/60",
+                  (g) =>
+                    proxyMediaUrl(g.profile_pic_url) ??
+                    "https://i.pravatar.cc/60",
                 );
                 const others = Math.max(
                   0,
@@ -673,7 +679,9 @@ export default function TrackDetailScreen() {
                     >
                       <Image
                         source={{
-                          uri: u.profile_pic_url ?? "https://i.pravatar.cc/60",
+                          uri:
+                            proxyMediaUrl(u.profile_pic_url) ??
+                            "https://i.pravatar.cc/60",
                         }}
                         style={{
                           width: 40,

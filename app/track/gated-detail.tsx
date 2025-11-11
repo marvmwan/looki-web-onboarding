@@ -9,7 +9,8 @@ import BottomSheet, { BottomSheetView } from "@gorhom/bottom-sheet";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { usePlacement } from "expo-superwall";
+// import { usePlacement } from "expo-superwall";
+import { proxyMediaUrl } from "@/lib/proxy";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Image,
@@ -24,11 +25,7 @@ import {
 import {
   trackDetailViewed,
   trackPaywallCTAClicked,
-  trackPaywallDismissed,
-  trackPaywallViewed,
-  trackPurchaseRestored,
-  trackPurchaseSuccess,
-  trackScreenViewed,
+  trackScreenViewed
 } from "@/lib/analytics";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -98,43 +95,42 @@ export default function GatedTrackDetailScreen() {
   //   }
   // }, [navigation])
 
-  const { registerPlacement } = usePlacement({
-    onError: (err) => {
-      console.error("Placement Error:", err);
-      alert("Something went wrong. Please try again.");
-    },
-    onPresent: (info) => {
-      console.log("Paywall Presented:", info);
-      trackPaywallViewed("gated_detail", info.identifier || info.name);
-    },
-    onDismiss: (info, result) => {
-      console.log("Paywall Dismissed:", info, "Result:", result);
-      if (result.type === "purchased") {
-        trackPurchaseSuccess(
-          result.productId || "unknown",
-          undefined,
-          undefined,
-          undefined,
-        );
-        resetAndRouteToCorrectScreen();
-      } else if (result.type === "restored") {
-        trackPurchaseRestored(["unknown"]);
-        resetAndRouteToCorrectScreen();
-      } else {
-        trackPaywallDismissed("gated_detail");
-      }
-    },
-    onSkip: (reason) => {
-      console.log("Paywall Skipped:", reason.type);
-      resetAndRouteToCorrectScreen();
-    },
-  });
+  // const { registerPlacement } = usePlacement({
+  //   onError: (err) => {
+  //     console.error("Placement Error:", err);
+  //     alert("Something went wrong. Please try again.");
+  //   },
+  //   onPresent: (info) => {
+  //     console.log("Paywall Presented:", info);
+  //     trackPaywallViewed("gated_detail", info.identifier || info.name);
+  //   },
+  //   onDismiss: (info, result) => {
+  //     console.log("Paywall Dismissed:", info, "Result:", result);
+  //     if (result.type === "purchased") {
+  //       trackPurchaseSuccess(
+  //         result.productId || "unknown",
+  //         undefined,
+  //         undefined,
+  //         undefined,
+  //       );
+  //       resetAndRouteToCorrectScreen();
+  //     } else if (result.type === "restored") {
+  //       trackPurchaseRestored(["unknown"]);
+  //       resetAndRouteToCorrectScreen();
+  //     } else {
+  //       trackPaywallDismissed("gated_detail");
+  //     }
+  //   },
+  //   onSkip: (reason) => {
+  //     console.log("Paywall Skipped:", reason.type);
+  //     resetAndRouteToCorrectScreen();
+  //   },
+  // });
 
   const handleTriggerPlacement = async () => {
     trackPaywallCTAClicked("gated_detail");
-    await registerPlacement({
-      placement: "campaign_trigger",
-    });
+    // Replace the current URL so navigating back returns to previous page
+    window.location.replace('https://looki.superwall.app/');
   };
 
   const userProfile = useMemo<UserProfile | undefined>(() => {
@@ -323,7 +319,8 @@ export default function GatedTrackDetailScreen() {
               <Image
                 source={{
                   uri:
-                    userProfile?.profile_pic_url ?? "https://i.pravatar.cc/80",
+                    proxyMediaUrl(userProfile?.profile_pic_url) ??
+                    "https://i.pravatar.cc/80",
                 }}
                 style={{
                   width: 48,
@@ -368,99 +365,7 @@ export default function GatedTrackDetailScreen() {
                 )}
               </View>
             </View>
-            {/* Interests Card */}
-            {analyzed?.interests && analyzed.interests.length > 0 ? (
-              <View
-                style={{
-                  marginTop: 16,
-                  backgroundColor: "white",
-                  borderRadius: 24,
-                  padding: 16,
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 18,
-                    fontWeight: "800",
-                    fontFamily: Fonts.rounded,
-                    marginBottom: 10,
-                    textAlign: "center",
-                  }}
-                >
-                  Top interests
-                </Text>
-
-                <View style={{ gap: 10 }}>
-                  {analyzed.interests
-                    .slice()
-                    .sort((a, b) => (b.score || 0) - (a.score || 0))
-                    .slice(0, 8)
-                    .map((it, idx) => {
-                      console.log(it);
-                      const pctRaw =
-                        typeof it.score === "number" ? it.score : 0;
-                      const pct = Math.max(
-                        0,
-                        Math.min(
-                          100,
-                          pctRaw > 1 ? pctRaw : Math.round(pctRaw * 100),
-                        ),
-                      );
-                      return (
-                        <View key={`${it.name}-${idx}`} style={{ padding: 8 }}>
-                          <View
-                            style={{
-                              flexDirection: "row",
-                              alignItems: "center",
-                              marginBottom: 6,
-                            }}
-                          >
-                            <Text style={{ fontSize: 18, marginRight: 8 }}>
-                              {INTEREST_EMOJI[it.name] || "✨"}
-                            </Text>
-                            <Text
-                              style={{
-                                fontFamily: Fonts.rounded,
-                                fontWeight: "700",
-                                flex: 1,
-                              }}
-                            >
-                              {it.name}
-                            </Text>
-                            <Text
-                              style={{
-                                fontFamily: Fonts.rounded,
-                                color: "#6B7280",
-                              }}
-                            >
-                              {pct}%
-                            </Text>
-                          </View>
-                          <View
-                            style={{
-                              height: 10,
-                              borderRadius: 6,
-                              backgroundColor: "#E5E7EB",
-                              overflow: "hidden",
-                            }}
-                          >
-                            <LinearGradient
-                              colors={["#0073E6", "#00CCC5"]}
-                              start={{ x: 0, y: 0.5 }}
-                              end={{ x: 1, y: 0.5 }}
-                              style={{ width: `${pct}%`, height: "100%" }}
-                            />
-                          </View>
-                          <BlurView
-                            intensity={14}
-                            style={{ ...StyleSheet.absoluteFillObject }}
-                          ></BlurView>
-                        </View>
-                      );
-                    })}
-                </View>
-              </View>
-            ) : null}
+            
 
             <View
               style={{
@@ -531,7 +436,7 @@ export default function GatedTrackDetailScreen() {
                         <Image
                           key={i}
                           source={{ uri: a }}
-                          blurRadius={14}
+                          blurRadius={2}
                           style={{
                             width: 34,
                             height: 34,
@@ -582,7 +487,9 @@ export default function GatedTrackDetailScreen() {
                       colorFrom="#EC49B2"
                       colorTo="#A569FF"
                       avatars={girls.map(
-                        (g) => g.profile_pic_url ?? "https://i.pravatar.cc/60",
+                        (g) =>
+                          proxyMediaUrl(g.profile_pic_url) ??
+                          "https://i.pravatar.cc/60",
                       )}
                     />
                     <Bar
@@ -591,7 +498,9 @@ export default function GatedTrackDetailScreen() {
                       colorFrom="#4D7CFE"
                       colorTo="#9EDCFF"
                       avatars={guys.map(
-                        (g) => g.profile_pic_url ?? "https://i.pravatar.cc/60",
+                        (g) =>
+                          proxyMediaUrl(g.profile_pic_url) ??
+                          "https://i.pravatar.cc/60",
                       )}
                     />
                   </>
@@ -780,13 +689,15 @@ export default function GatedTrackDetailScreen() {
                     >
                       <Image
                         source={{
-                          uri: u.profile_pic_url ?? "https://i.pravatar.cc/60",
+                          uri:
+                            proxyMediaUrl(u.profile_pic_url) ??
+                            "https://i.pravatar.cc/60",
                         }}
                         style={{
                           width: 40,
                           height: 40,
                           borderRadius: 20,
-                          marginRight: 12,
+                          marginRight: 6,
                         }}
                         // blur avatar so user cannot identify
                         blurRadius={6}
@@ -797,6 +708,8 @@ export default function GatedTrackDetailScreen() {
                           style={{
                             flexDirection: "row",
                             alignItems: "baseline",
+                            paddingHorizontal: 8,
+                            paddingVertical: 4,
                           }}
                         >
                           {u.full_name ? (
@@ -810,24 +723,21 @@ export default function GatedTrackDetailScreen() {
                                 {u.full_name}
                               </Text>
                               <BlurView
-                                intensity={10}
+                                intensity={12}
+                                tint="light"
                                 style={{ ...StyleSheet.absoluteFillObject }}
                               />
                             </>
                           ) : null}
                         </View>
-                        <View>
-                          <BlurView
-                            intensity={10}
-                            style={{ ...StyleSheet.absoluteFillObject }}
-                          >
-                            <Text
-                              style={{
-                                fontFamily: Fonts.rounded,
-                                color: "#888",
-                                marginTop: 2,
-                              }}
-                            >
+                        <View         style={{
+                            flexDirection: "row",
+                            alignItems: "baseline",
+                            paddingHorizontal: 8,
+                            paddingVertical: 4,
+                          }}>
+                       
+             
                               <Text
                                 style={{
                                   fontFamily: Fonts.rounded,
@@ -837,8 +747,13 @@ export default function GatedTrackDetailScreen() {
                               >
                                 @{u.username}
                               </Text>
-                            </Text>
-                          </BlurView>
+                      
+                              <BlurView
+                                intensity={12}
+                                tint="light"
+                                style={{ ...StyleSheet.absoluteFillObject }}
+                              />
+                   
                         </View>
                         {/* <BlurView intensity={10}  style={{  ...StyleSheet.absoluteFillObject}}/> */}
                       </View>

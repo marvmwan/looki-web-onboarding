@@ -1,17 +1,23 @@
 import { getAccess, loadTokens, saveTokens } from "@/services/tokenStore";
 import axios, { AxiosError, AxiosInstance } from "axios";
 import Constants from "expo-constants";
-import * as Localization from "expo-localization";
 
-const userTimezone = Localization.timezone;
+// const userTimezone = Localization.timezone;
 
-console.log("apiUrl", (Constants.expoConfig as any)?.extra?.apiUrl);
+const configApiUrl = (Constants.expoConfig as any)?.extra?.apiUrl;
+const publicApiUrl = (process.env as any)?.EXPO_PUBLIC_API_URL;
+// const apiBaseUrl: string | undefined = configApiUrl || publicApiUrl;
+console.log("publicApiUrl", publicApiUrl);
+console.log("configApiUrl", configApiUrl);
+const apiBaseUrl = "http://localhost:8000/ispy";
+
+console.log("apiUrl", apiBaseUrl);
 
 export const instance: AxiosInstance = axios.create({
-  baseURL: (Constants.expoConfig as any)?.extra?.apiUrl,
+  baseURL: apiBaseUrl,
   headers: {
     "Content-Type": "application/json",
-    Timezone: userTimezone,
+    // Timezone: userTimezone,
   },
 });
 
@@ -49,14 +55,14 @@ instance.interceptors.response.use(
             const t = await loadTokens();
             const refreshToken = t?.refresh;
             if (!refreshToken) throw new Error("No refresh token");
-            const baseURL = (Constants.expoConfig as any)?.extra?.apiUrl;
+            const baseURL = apiBaseUrl;
             const { data } = await axios.post(
               `${baseURL?.replace(/\/$/, "")}/api/jwt/refresh`,
               { token: refreshToken },
               {
                 headers: {
                   "Content-Type": "application/json",
-                  Timezone: userTimezone,
+                  // Timezone: userTimezone,
                 },
               },
             );
